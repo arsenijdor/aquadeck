@@ -34,6 +34,7 @@
         <Grid.RowDefinitions>
             <RowDefinition Height="Auto" />
             <RowDefinition Height="Auto" />
+            <RowDefinition Height="Auto" />
             <RowDefinition Height="*" />
             <RowDefinition Height="Auto" />
         </Grid.RowDefinitions>
@@ -99,8 +100,13 @@
             </StackPanel>
         </Grid>
 
+        <!-- підказка клавіш: один рядок під панеллю інструментів, щоб не тіснити праву панель -->
+        <TextBlock Grid.Row="2" Margin="2,10,0,0" FontSize="10" TextWrapping="Wrap"
+                   Text="{Binding Source={x:Static loc:Loc.I}, Path=[creator.keys]}"
+                   Foreground="{StaticResource TextMutedBrush}" />
+
         <!-- полотно + права панель -->
-        <Grid Grid.Row="2" Margin="0,16,0,0">
+        <Grid Grid.Row="3" Margin="0,10,0,0">
             <Grid.ColumnDefinitions>
                 <ColumnDefinition Width="*" />
                 <ColumnDefinition Width="240" />
@@ -115,6 +121,7 @@
                                           Revision="{Binding Revision}"
                                           Zoom="{Binding Zoom}"
                                           ShowGrid="{Binding ShowGrid}"
+                                          Selection="{Binding SelectionRect}"
                                           HorizontalAlignment="Center"
                                           VerticalAlignment="Center" />
                 </ScrollViewer>
@@ -229,7 +236,9 @@
                                 Command="{Binding FasterCommand}" />
                     </StackPanel>
 
-                    <TextBlock Text="{Binding StatusText}" FontSize="11" Margin="2,14,2,0" TextWrapping="Wrap"
+                    <Border Height="1" Background="{StaticResource BorderBrush}" Margin="0,14,0,12" />
+
+                    <TextBlock Text="{Binding StatusText}" FontSize="11" Margin="2,0,2,0" TextWrapping="Wrap"
                                Visibility="{Binding HasStatus, Converter={StaticResource BoolToVis}}">
                         <TextBlock.Style>
                             <Style TargetType="TextBlock">
@@ -247,7 +256,7 @@
         </Grid>
 
         <!-- таймлайн -->
-        <Border Grid.Row="3" Margin="0,14,0,0" Padding="0,10,0,0"
+        <Border Grid.Row="4" Margin="0,14,0,0" Padding="0,10,0,0"
                 BorderBrush="{StaticResource BorderBrush}" BorderThickness="0,1,0,0">
             <ScrollViewer HorizontalScrollBarVisibility="Auto" VerticalScrollBarVisibility="Disabled">
                 <ItemsControl ItemsSource="{Binding Frames}">

@@ -34,6 +34,11 @@ public sealed class PixelCanvas : FrameworkElement
         nameof(ShowGrid), typeof(bool), typeof(PixelCanvas),
         new FrameworkPropertyMetadata(true, FrameworkPropertyMetadataOptions.AffectsRender));
 
+    /// <summary>Рамка виділення (у пікселях кадру). Порожня — не малюємо.</summary>
+    public static readonly DependencyProperty SelectionProperty = DependencyProperty.Register(
+        nameof(Selection), typeof(Rect), typeof(PixelCanvas),
+        new FrameworkPropertyMetadata(Rect.Empty, FrameworkPropertyMetadataOptions.AffectsRender));
+
     private readonly WriteableBitmap _bitmap = new(
         MonoCanvas.Width, MonoCanvas.Height, 96, 96, PixelFormats.Bgra32, null);
 
@@ -81,6 +86,12 @@ public sealed class PixelCanvas : FrameworkElement
         set => SetValue(ShowGridProperty, value);
     }
 
+    public Rect Selection
+    {
+        get => (Rect)GetValue(SelectionProperty);
+        set => SetValue(SelectionProperty, value);
+    }
+
     public event Action<int, int, MouseButton>? PixelPressed;
     public event Action<int, int>? PixelMoved;
     public event Action<int, int>? PixelReleased;
@@ -112,26 +123,55 @@ public sealed class PixelCanvas : FrameworkElement
 
         if (!ShowGrid) return;
 
-        // сітка по 8 пікселях завжди, по одному — лише на великому зумі
-        var blockPen = new Pen(new SolidColorBrush(Color.FromArgb(0x26, 0xFF, 0xFF, 0xFF)), 1);
-        var pixelPen = new Pen(new SolidColorBrush(Color.FromArgb(0x12, 0xFF, 0xFF, 0xFF)), 1);
+        // спершу сітка по 8 пікселях (вона завжди), потім поверх — піксельна, коли зум великий.
+        // На 8x і більше вона має бути помітна, інакше по ній неможливо попасти олівцем.
+        var blockPen = new Pen(new SolidColorBrush(Color.FromArgb(0x40, 0xFF, 0xFF, 0xFF)), 1);
+        var pixelPen = new Pen(new SolidColorBrush(Color.FromArgb(0x30, 0xFF, 0xFF, 0xFF)), 1);
         blockPen.Freeze();
         pixelPen.Freeze();
 
-        Pen pen = zoom >= 8 ? pixelPen : blockPen;
-        int step = zoom >= 8 ? 1 : 8;
-
-        for (int x = 0; x <= MonoCanvas.Width; x += step)
+        for (int x = 0; x <= MonoCanvas.Width; x += 8)
         {
             double px = Math.Round(x * zoom) + 0.5;
-            context.DrawLine(pen, new Point(px, 0), new Point(px, area.Height));
+            context.DrawLine(blockPen, new Point(px, 0), new Point(px, area.Height));
         }
 
-        for (int y = 0; y <= MonoCanvas.Height; y += step)
+        for (int y = 0; y <= MonoCanvas.Height; y += 8)
         {
             double py = Math.Round(y * zoom) + 0.5;
-            context.DrawLine(pen, new Point(0, py), new Point(area.Width, py));
+            context.DrawLine(blockPen, new Point(0, py), new Point(area.Width, py));
         }
+
+        if (zoom < 8) return;
+
+        for (int x = 0; x <= MonoCanvas.Width; x++)
+        {
+            if (x % 8 == 0) continue;
+            double px = Math.Round(x * zoom) + 0.5;
+            context.DrawLine(pixelPen, new Point(px, 0), new Point(px, area.Height));
+        }
+
+        for (int y = 0; y <= MonoCanvas.Height; y++)
+        {
+            if (y % 8 == 0) continue;
+            double py = Math.Round(y * zoom) + 0.5;
+            context.DrawLine(pixelPen, new Point(0, py), new Point(area.Width, py));
+        }
+
+        Rect selection = Selection;
+        if (selection.IsEmpty) return;
+
+        var selRect = new Rect(
+            selection.X * zoom, selection.Y * zoom,
+            Math.Max(1, selection.Width) * zoom, Math.Max(1, selection.Height) * zoom);
+
+        var dashed = new Pen(Brushes.White, 1)
+        {
+            DashStyle = new DashStyle(new double[] { 4, 3 }, 0),
+        };
+        var tint = new SolidColorBrush(Color.FromArgb(0x18, 0xFF, 0xFF, 0xFF));
+
+        context.DrawRectangle(tint, dashed, selRect);
     }
 
     /// <summary>1-бітний кадр → Bgra32-картинка; shade — 0xFF біле, інакше сірий для «цибулини».</summary>

@@ -1,5 +1,6 @@
 using System.Collections.ObjectModel;
 using System.ComponentModel;
+using System.Windows;
 using System.Windows.Input;
 using System.Windows.Threading;
 using AquaDeck.App.Infrastructure;
@@ -61,6 +62,11 @@ public sealed class CreatorViewModel : INotifyPropertyChanged
     private byte[]? _textBase;
     private int _textX, _textY;
     private string _textLine = string.Empty;
+
+    // виділення правою кнопкою: вирізати область і перенести в наступний кадр
+    private bool _selecting;
+    private int _selStartX, _selStartY, _selEndX, _selEndY;
+    private Rect _selectionRect = Rect.Empty;
 
     public CreatorViewModel(CatalogStore? catalog = null)
     {
@@ -356,7 +362,15 @@ public sealed class CreatorViewModel : INotifyPropertyChanged
     public void BeginStroke(int x, int y, MouseButton button)
     {
         Stop();
-        bool erase = _tool == CreatorTool.Eraser || button == MouseButton.Right;
+
+        // права кнопка — не малювання: виділяємо область і переносимо її в наступний кадр
+        if (button == MouseButton.Right && _tool != CreatorTool.Text)
+        {
+            BeginSelection(x, y);
+            return;
+        }
+
+        bool erase = _tool == CreatorTool.Eraser;
 
         if (_tool == CreatorTool.Text)
         {
@@ -391,6 +405,14 @@ public sealed class CreatorViewModel : INotifyPropertyChanged
 
     public void ContinueStroke(int x, int y)
     {
+        if (_selecting)
+        {
+            _selEndX = x;
+            _selEndY = y;
+            UpdateSelectionRect();
+            return;
+        }
+
         if (!_strokeActive) return;
         if (x == _lastX && y == _lastY) return;
 
@@ -424,12 +446,111 @@ public sealed class CreatorViewModel : INotifyPropertyChanged
 
     public void EndStroke()
     {
+        if (_selecting)
+        {
+            _selecting = false;
+            CommitSelection();
+            return;
+        }
+
         if (!_strokeActive) return;
         _strokeActive = false;
         _strokeBase = null;
         RefreshThumb(_document.ActiveIndex);
         Raise(nameof(FrameCount));
     }
+
+    // ---------- перенесення області ----------
+
+    public Rect SelectionRect => _selectionRect;
+
+    /// <summary>Скільки кадрів у документі — для тестів і дрібних перевірок.</summary>
+    internal CreatorDocument Document => _document;
+
+    private void BeginSelection(int x, int y)
+    {
+        EndText();
+        _selecting = true;
+        _selStartX = _selEndX = x;
+        _selStartY = _selEndY = y;
+        UpdateSelectionRect();
+    }
+
+    private void UpdateSelectionRect()
+    {
+        int x = Math.Min(_selStartX, _selEndX);
+        int y = Math.Min(_selStartY, _selEndY);
+        int w = Math.Abs(_selEndX - _selStartX) + 1;
+        int h = Math.Abs(_selEndY - _selStartY) + 1;
+
+        _selectionRect = new Rect(x, y, w, h);
+        Raise(nameof(SelectionRect));
+    }
+
+    /// <summary>
+    /// Вирізає виділене з поточного кадру і вставляє в наступний (за потреби створює його),
+    /// активним стає наступний кадр — саме «перенести на кадр далі».
+    /// </summary>
+    private void CommitSelection()
+    {
+        Rect selection = _selectionRect;
+        _selectionRect = Rect.Empty;
+        Raise(nameof(SelectionRect));
+
+        if (selection.IsEmpty || selection.Width * selection.Height < 4) return;
+
+        int x = (int)selection.X, y = (int)selection.Y;
+        int w = (int)selection.Width, h = (int)selection.Height;
+
+        PushUndo();
+        byte[] source = _document.Active;
+        int target = _document.ActiveIndex + 1;
+
+        if (target >= _document.Count)
+        {
+            if (!_document.CanAdd)
+            {
+                SetStatus(Loc.I["creator.frames.limit"], true);
+                return;
+            }
+
+            _document.Add();
+        }
+        else
+        {
+            _document.Select(target);
+        }
+
+        PixelOps.CopyRegion(source, _document.Active, x, y, w, h);
+        PixelOps.ClearRegion(source, x, y, w, h);
+
+        RebuildThumbs();
+        RefreshCanvas();
+        SetStatus($"{Loc.I["creator.selection.moved"]} · {w}×{h}", false);
+    }
+
+    // ---------- кадри з клавіатури ----------
+
+    /// <summary>Наступний кадр; на останньому — створює новий (стрілка вправо).</summary>
+    public void NextFrame()
+    {
+        if (_document.ActiveIndex + 1 < _document.Count)
+        {
+            SelectFrame(_document.ActiveIndex + 1);
+            return;
+        }
+
+        if (!_document.CanAdd)
+        {
+            SetStatus(Loc.I["creator.frames.limit"], true);
+            return;
+        }
+
+        AddFrame();
+    }
+
+    /// <summary>Попередній кадр (стрілка вліво).</summary>
+    public void PreviousFrame() => SelectFrame(Math.Max(0, _document.ActiveIndex - 1));
 
     /// <summary>Символ з клавіатури для текстового інструмента.</summary>
     public void TypeCharacter(char character)
@@ -613,6 +734,9 @@ public sealed class CreatorViewModel : INotifyPropertyChanged
     {
         Stop();
         EndText();
+        _selecting = false;
+        _selectionRect = Rect.Empty;
+        Raise(nameof(SelectionRect));
     }
 
     private void AdvancePlayback()

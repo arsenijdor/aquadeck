@@ -1,5 +1,6 @@
 using System.IO;
 using System.Windows;
+using System.Windows.Input;
 using System.Windows.Media;
 using System.Windows.Threading;
 using System.Windows.Media.Imaging;
@@ -609,6 +610,37 @@ public partial class App : Application
                    $"мітка переїхала: {(markMoved ? "так" : "НІ")}");
         pass &= moved && markMoved;
 
+        // права кнопка: виділили область → вона переїхала в наступний кадр
+        var viewModel = new CreatorViewModel(new CatalogStore(Path.Combine(dir, "vm")));
+        PixelOps.Stamp(viewModel.CanvasFrame, 10, 10, 4, false);
+        int firstFramePixels = CountPixels(viewModel.CanvasFrame);
+        viewModel.CopyFrame();
+        viewModel.SelectFrame(0);
+
+        viewModel.BeginStroke(8, 8, MouseButton.Right);
+        viewModel.ContinueStroke(16, 16);
+        viewModel.EndStroke();
+
+        bool selectionOk = CountPixels(viewModel.Document.Frames[0]) == 0
+                           && CountPixels(viewModel.Document.Frames[1]) >= firstFramePixels
+                           && viewModel.Document.ActiveIndex == 1;
+        report.Add($"перенесення області: кадр 1 → {CountPixels(viewModel.Document.Frames[0])} px, " +
+                   $"кадр 2 → {CountPixels(viewModel.Document.Frames[1])} px, активний {viewModel.Document.ActiveIndex + 1} " +
+                   $"({(selectionOk ? "ок" : "зламано")})");
+        pass &= selectionOk;
+
+        // стрілки: вправо на останньому кадрі створює новий, вліво повертає
+        int framesBefore = viewModel.Document.Count;
+        viewModel.SelectFrame(framesBefore - 1);
+        viewModel.NextFrame();
+        bool nextOk = viewModel.Document.Count == framesBefore + 1
+                      && viewModel.Document.ActiveIndex == framesBefore;
+        viewModel.PreviousFrame();
+        bool previousOk = viewModel.Document.ActiveIndex == framesBefore - 1;
+        report.Add($"стрілки: кадрів {framesBefore} → {viewModel.Document.Count}, " +
+                   $"вправо новий: {(nextOk ? "так" : "НІ")}, вліво: {(previousOk ? "так" : "НІ")}");
+        pass &= nextOk && previousOk;
+
         report.Add(pass ? "ПІДСУМОК: PASS" : "ПІДСУМОК: FAIL");
         File.WriteAllLines(reportPath, report);
     }
@@ -848,6 +880,13 @@ public partial class App : Application
                 case "creator":
                     viewModel.IsCreator = true;
                     viewModel.Creator.LoadDemo();
+
+                    int zoomIndex = Array.IndexOf(args, "--zoom");
+                    if (zoomIndex >= 0 && zoomIndex + 1 < args.Length &&
+                        int.TryParse(args[zoomIndex + 1], out int zoom))
+                    {
+                        viewModel.Creator.Zoom = Math.Clamp(zoom, 2, 10);
+                    }
                     break;
             }
         }

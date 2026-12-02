@@ -112,6 +112,32 @@ public static class PixelOps
         }
     }
 
+    /// <summary>Перенос области: білі пікселі копіюються в інший кадр (чорне там не стирається).</summary>
+    public static void CopyRegion(
+        byte[] source, byte[] target, int x, int y, int width, int height)
+    {
+        var from = new FrameWriter(source);
+        var to = new FrameWriter(target);
+
+        for (int j = 0; j < height; j++)
+        {
+            for (int i = 0; i < width; i++)
+            {
+                if (from.Get(x + i, y + j)) to.Set(x + i, y + j);
+            }
+        }
+    }
+
+    /// <summary>Стирає область в кадрі — «вирізали» після перенесення.</summary>
+    public static void ClearRegion(byte[] frame, int x, int y, int width, int height)
+    {
+        var writer = new FrameWriter(frame);
+        for (int j = 0; j < height; j++)
+        {
+            for (int i = 0; i < width; i++) writer.Unset(x + i, y + j);
+        }
+    }
+
     private static IEnumerable<(int, int)> Neighbours(int x, int y)
     {
         yield return (x + 1, y);
