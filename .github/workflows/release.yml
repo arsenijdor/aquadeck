@@ -19,9 +19,9 @@ jobs:
     runs-on: windows-latest
 
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v5
 
-      - uses: actions/setup-dotnet@v4
+      - uses: actions/setup-dotnet@v5
         with:
           dotnet-version: '10.0.x'
 
@@ -58,6 +58,20 @@ jobs:
           if ($LASTEXITCODE -ne 0) { throw 'publish не прошёл' }
           if (-not (Test-Path 'publish/Resources/firmware/manifest.json')) {
             throw 'в publish нет Resources/firmware — прошивка не поедет с приложением'
+          }
+
+      - name: Подтянуть прошлые пакеты (для дельт)
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          # Delta-обновление возможно только если в dist лежит предыдущий полный пакет.
+          # Тянем полные nupkg из последних релизов — тогда обновление весит мегабайты, а не 65.
+          New-Item -ItemType Directory -Force dist | Out-Null
+          $tags = gh release list -R "${{ github.repository }}" -L 3 --json tagName --jq '.[].tagName'
+          foreach ($tag in $tags) {
+            Write-Host "пакеты из $tag"
+            gh release download $tag -R "${{ github.repository }}" -p '*-full.nupkg' -D dist --clobber
           }
 
       - name: Упаковать Velopack
