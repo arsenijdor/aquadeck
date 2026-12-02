@@ -35,6 +35,43 @@ public partial class CreatorView : UserControl
         if (e.OriginalSource is TextBoxBase) return;
         if (Vm is not { } vm) return;
 
+        bool control = Keyboard.Modifiers.HasFlag(ModifierKeys.Control);
+        bool shift = Keyboard.Modifiers.HasFlag(ModifierKeys.Shift);
+        int step = shift ? 4 : 1;
+
+        // виділене «в руці»: стрілки рухають його, а не кадри
+        if (vm.HasFloatingSelection)
+        {
+            switch (e.Key)
+            {
+                case Key.Left:
+                    vm.NudgeSelection(-step, 0);
+                    e.Handled = true;
+                    return;
+                case Key.Right when control:
+                    vm.CopyFloatingToNext();
+                    e.Handled = true;
+                    return;
+                case Key.Right:
+                    vm.NudgeSelection(step, 0);
+                    e.Handled = true;
+                    return;
+                case Key.Up:
+                    vm.NudgeSelection(0, -step);
+                    e.Handled = true;
+                    return;
+                case Key.Down:
+                    vm.NudgeSelection(0, step);
+                    e.Handled = true;
+                    return;
+                case Key.Enter:
+                case Key.Escape:
+                    vm.CommitFloating();
+                    e.Handled = true;
+                    return;
+            }
+        }
+
         switch (e.Key)
         {
             case Key.Left:

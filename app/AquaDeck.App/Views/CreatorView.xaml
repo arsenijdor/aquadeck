@@ -122,6 +122,8 @@
                                           Zoom="{Binding Zoom}"
                                           ShowGrid="{Binding ShowGrid}"
                                           Selection="{Binding SelectionRect}"
+                                          SwitchToken="{Binding SwitchToken}"
+                                          SwitchShift="{Binding SwitchShift}"
                                           HorizontalAlignment="Center"
                                           VerticalAlignment="Center" />
                 </ScrollViewer>
@@ -129,116 +131,208 @@
 
             <ScrollViewer Grid.Column="1" Margin="16,0,0,0" VerticalScrollBarVisibility="Auto">
                 <StackPanel>
-                    <!-- інструменти -->
-                    <TextBlock Style="{StaticResource SectionTitle}"
-                               Text="{Binding Source={x:Static loc:Loc.I}, Path=[creator.tools]}" />
-                    <WrapPanel>
-                        <RadioButton Style="{StaticResource LangChip}" GroupName="tool" Margin="0,0,6,6"
-                                     Content="{Binding Source={x:Static loc:Loc.I}, Path=[creator.tool.pencil]}"
-                                     IsChecked="{Binding IsPencil}" />
-                        <RadioButton Style="{StaticResource LangChip}" GroupName="tool" Margin="0,0,6,6"
-                                     Content="{Binding Source={x:Static loc:Loc.I}, Path=[creator.tool.eraser]}"
-                                     IsChecked="{Binding IsEraser}" />
-                        <RadioButton Style="{StaticResource LangChip}" GroupName="tool" Margin="0,0,6,6"
-                                     Content="{Binding Source={x:Static loc:Loc.I}, Path=[creator.tool.line]}"
-                                     IsChecked="{Binding IsLine}" />
-                        <RadioButton Style="{StaticResource LangChip}" GroupName="tool" Margin="0,0,6,6"
-                                     Content="{Binding Source={x:Static loc:Loc.I}, Path=[creator.tool.rect]}"
-                                     IsChecked="{Binding IsRect}" />
-                        <RadioButton Style="{StaticResource LangChip}" GroupName="tool" Margin="0,0,6,6"
-                                     Content="{Binding Source={x:Static loc:Loc.I}, Path=[creator.tool.oval]}"
-                                     IsChecked="{Binding IsOval}" />
-                        <RadioButton Style="{StaticResource LangChip}" GroupName="tool" Margin="0,0,6,6"
-                                     Content="{Binding Source={x:Static loc:Loc.I}, Path=[creator.tool.fill]}"
-                                     IsChecked="{Binding IsFill}" />
-                        <RadioButton Style="{StaticResource LangChip}" GroupName="tool" Margin="0,0,6,6"
-                                     Content="{Binding Source={x:Static loc:Loc.I}, Path=[creator.tool.text]}"
-                                     IsChecked="{Binding IsText}" />
+                    <!-- три вкладки: пензлі / рух / кадри — щоб панель не росла вниз -->
+                    <WrapPanel Margin="0,0,0,10">
+                        <RadioButton Style="{StaticResource LangChip}" GroupName="rtab" Margin="0,0,6,6"
+                                     Content="{Binding Source={x:Static loc:Loc.I}, Path=[creator.tab.brushes]}"
+                                     IsChecked="{Binding TabBrushes}" />
+                        <RadioButton Style="{StaticResource LangChip}" GroupName="rtab" Margin="0,0,6,6"
+                                     Content="{Binding Source={x:Static loc:Loc.I}, Path=[creator.tab.motion]}"
+                                     IsChecked="{Binding TabMotion}" />
+                        <RadioButton Style="{StaticResource LangChip}" GroupName="rtab" Margin="0,0,6,6"
+                                     Content="{Binding Source={x:Static loc:Loc.I}, Path=[creator.tab.frames]}"
+                                     IsChecked="{Binding TabFrames}" />
                     </WrapPanel>
 
-                    <TextBlock FontSize="10" Margin="2,2,2,0" TextWrapping="Wrap"
-                               Text="{Binding ToolHint}"
-                               Foreground="{StaticResource TextMutedBrush}">
-                        <TextBlock.Style>
-                            <Style TargetType="TextBlock">
-                                <Style.Triggers>
-                                    <DataTrigger Binding="{Binding ToolHint}" Value="">
-                                        <Setter Property="Visibility" Value="Collapsed" />
-                                    </DataTrigger>
-                                </Style.Triggers>
-                            </Style>
-                        </TextBlock.Style>
-                    </TextBlock>
+                    <!-- ===== пензлі ===== -->
+                    <StackPanel Visibility="{Binding TabBrushes, Converter={StaticResource BoolToVis}}">
+                        <WrapPanel>
+                            <RadioButton Style="{StaticResource LangChip}" GroupName="tool" Margin="0,0,6,6"
+                                         Content="{Binding Source={x:Static loc:Loc.I}, Path=[creator.tool.pencil]}"
+                                         IsChecked="{Binding IsPencil}" />
+                            <RadioButton Style="{StaticResource LangChip}" GroupName="tool" Margin="0,0,6,6"
+                                         Content="{Binding Source={x:Static loc:Loc.I}, Path=[creator.tool.eraser]}"
+                                         IsChecked="{Binding IsEraser}" />
+                            <RadioButton Style="{StaticResource LangChip}" GroupName="tool" Margin="0,0,6,6"
+                                         Content="{Binding Source={x:Static loc:Loc.I}, Path=[creator.tool.line]}"
+                                         IsChecked="{Binding IsLine}" />
+                            <RadioButton Style="{StaticResource LangChip}" GroupName="tool" Margin="0,0,6,6"
+                                         Content="{Binding Source={x:Static loc:Loc.I}, Path=[creator.tool.rect]}"
+                                         IsChecked="{Binding IsRect}" />
+                            <RadioButton Style="{StaticResource LangChip}" GroupName="tool" Margin="0,0,6,6"
+                                         Content="{Binding Source={x:Static loc:Loc.I}, Path=[creator.tool.oval]}"
+                                         IsChecked="{Binding IsOval}" />
+                            <RadioButton Style="{StaticResource LangChip}" GroupName="tool" Margin="0,0,6,6"
+                                         Content="{Binding Source={x:Static loc:Loc.I}, Path=[creator.tool.fill]}"
+                                         IsChecked="{Binding IsFill}" />
+                            <RadioButton Style="{StaticResource LangChip}" GroupName="tool" Margin="0,0,6,6"
+                                         Content="{Binding Source={x:Static loc:Loc.I}, Path=[creator.tool.text]}"
+                                         IsChecked="{Binding IsText}" />
+                        </WrapPanel>
 
-                    <TextBlock Style="{StaticResource SectionTitle}" Margin="2,14,0,7"
-                               Text="{Binding Source={x:Static loc:Loc.I}, Path=[creator.size]}" />
-                    <StackPanel Orientation="Horizontal">
-                        <RadioButton Style="{StaticResource LangChip}" GroupName="size" Content="1"
-                                     IsChecked="{Binding IsSize1}" />
-                        <RadioButton Style="{StaticResource LangChip}" GroupName="size" Content="2" Margin="6,0,0,0"
-                                     IsChecked="{Binding IsSize2}" />
-                        <RadioButton Style="{StaticResource LangChip}" GroupName="size" Content="3" Margin="6,0,0,0"
-                                     IsChecked="{Binding IsSize3}" />
-                        <RadioButton Style="{StaticResource LangChip}" GroupName="size" Content="4" Margin="6,0,0,0"
-                                     IsChecked="{Binding IsSize4}" />
+                        <TextBlock FontSize="10" Margin="2,2,2,0" TextWrapping="Wrap"
+                                   Text="{Binding ToolHint}"
+                                   Foreground="{StaticResource TextMutedBrush}">
+                            <TextBlock.Style>
+                                <Style TargetType="TextBlock">
+                                    <Style.Triggers>
+                                        <DataTrigger Binding="{Binding ToolHint}" Value="">
+                                            <Setter Property="Visibility" Value="Collapsed" />
+                                        </DataTrigger>
+                                    </Style.Triggers>
+                                </Style>
+                            </TextBlock.Style>
+                        </TextBlock>
+
+                        <TextBlock Style="{StaticResource SectionTitle}" Margin="2,14,0,7"
+                                   Text="{Binding Source={x:Static loc:Loc.I}, Path=[creator.size]}" />
+                        <StackPanel Orientation="Horizontal">
+                            <RadioButton Style="{StaticResource LangChip}" GroupName="size" Content="1"
+                                         IsChecked="{Binding IsSize1}" />
+                            <RadioButton Style="{StaticResource LangChip}" GroupName="size" Content="2" Margin="6,0,0,0"
+                                         IsChecked="{Binding IsSize2}" />
+                            <RadioButton Style="{StaticResource LangChip}" GroupName="size" Content="3" Margin="6,0,0,0"
+                                         IsChecked="{Binding IsSize3}" />
+                            <RadioButton Style="{StaticResource LangChip}" GroupName="size" Content="4" Margin="6,0,0,0"
+                                         IsChecked="{Binding IsSize4}" />
+                        </StackPanel>
+
+                        <ToggleButton Style="{StaticResource ChipToggle}" Margin="0,10,0,0"
+                                      HorizontalAlignment="Left"
+                                      Content="{Binding Source={x:Static loc:Loc.I}, Path=[creator.dither]}"
+                                      IsChecked="{Binding Dither}" />
                     </StackPanel>
 
-                    <ToggleButton Style="{StaticResource ChipToggle}" Margin="0,10,0,0"
-                                  HorizontalAlignment="Left"
-                                  Content="{Binding Source={x:Static loc:Loc.I}, Path=[creator.dither]}"
-                                  IsChecked="{Binding Dither}" />
-
-                    <Border Height="1" Background="{StaticResource BorderBrush}" Margin="0,16,0,14" />
-
-                    <!-- кадри -->
-                    <DockPanel>
-                        <TextBlock DockPanel.Dock="Left" Style="{StaticResource SectionTitle}"
-                                   Text="{Binding Source={x:Static loc:Loc.I}, Path=[creator.frames]}" />
-                        <TextBlock Text="{Binding FrameCount}" FontSize="10" HorizontalAlignment="Right"
+                    <!-- ===== рух ===== -->
+                    <StackPanel Visibility="{Binding TabMotion, Converter={StaticResource BoolToVis}}">
+                        <TextBlock Text="{Binding Source={x:Static loc:Loc.I}, Path=[creator.motion.hint]}"
+                                   FontSize="10" TextWrapping="Wrap" Margin="2,0,2,10"
                                    Foreground="{StaticResource TextMutedBrush}" />
-                    </DockPanel>
 
-                    <WrapPanel>
-                        <Button Style="{StaticResource GhostButton}" Padding="10,5" Margin="0,0,6,6"
-                                Content="{Binding Source={x:Static loc:Loc.I}, Path=[creator.frame.add]}"
-                                Command="{Binding AddFrameCommand}" />
-                        <Button Style="{StaticResource GhostButton}" Padding="10,5" Margin="0,0,6,6"
-                                Content="{Binding Source={x:Static loc:Loc.I}, Path=[creator.frame.copy]}"
-                                Command="{Binding CopyFrameCommand}" />
-                        <Button Style="{StaticResource GhostButton}" Padding="10,5" Margin="0,0,6,6"
-                                Content="{Binding Source={x:Static loc:Loc.I}, Path=[creator.frame.clear]}"
-                                Command="{Binding ClearFrameCommand}" />
-                        <Button Style="{StaticResource GhostButton}" Padding="10,5" Margin="0,0,6,6"
-                                Content="{Binding Source={x:Static loc:Loc.I}, Path=[creator.frame.delete]}"
-                                Command="{Binding DeleteFrameCommand}" />
-                    </WrapPanel>
+                        <Grid Margin="0,0,0,4">
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="30" />
+                                <ColumnDefinition Width="Auto" />
+                                <ColumnDefinition Width="Auto" />
+                                <ColumnDefinition Width="Auto" />
+                            </Grid.ColumnDefinitions>
+                            <TextBlock Grid.Column="0" Text="dx" FontSize="11" VerticalAlignment="Center"
+                                       Foreground="{StaticResource TextMutedBrush}" />
+                            <Button Grid.Column="1" Style="{StaticResource GhostButton}" Padding="8,2" Content="−"
+                                    Command="{Binding MotionDxMinusCommand}" />
+                            <TextBlock Grid.Column="2" Text="{Binding MotionDx}" FontSize="12" Width="28"
+                                       TextAlignment="Center" VerticalAlignment="Center"
+                                       Foreground="{StaticResource TextBrush}" />
+                            <Button Grid.Column="3" Style="{StaticResource GhostButton}" Padding="8,2" Content="+"
+                                    Command="{Binding MotionDxPlusCommand}" />
+                        </Grid>
 
-                    <StackPanel Orientation="Horizontal" Margin="0,2,0,6">
-                        <Button Style="{StaticResource GhostButton}" Padding="9,3" Content="‹"
-                                Command="{Binding MoveLeftCommand}"
-                                ToolTip="{Binding Source={x:Static loc:Loc.I}, Path=[creator.frame.left]}" />
-                        <Button Style="{StaticResource GhostButton}" Padding="9,3" Margin="6,0,0,0" Content="›"
-                                Command="{Binding MoveRightCommand}"
-                                ToolTip="{Binding Source={x:Static loc:Loc.I}, Path=[creator.frame.right]}" />
+                        <Grid Margin="0,0,0,4">
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="30" />
+                                <ColumnDefinition Width="Auto" />
+                                <ColumnDefinition Width="Auto" />
+                                <ColumnDefinition Width="Auto" />
+                            </Grid.ColumnDefinitions>
+                            <TextBlock Grid.Column="0" Text="dy" FontSize="11" VerticalAlignment="Center"
+                                       Foreground="{StaticResource TextMutedBrush}" />
+                            <Button Grid.Column="1" Style="{StaticResource GhostButton}" Padding="8,2" Content="−"
+                                    Command="{Binding MotionDyMinusCommand}" />
+                            <TextBlock Grid.Column="2" Text="{Binding MotionDy}" FontSize="12" Width="28"
+                                       TextAlignment="Center" VerticalAlignment="Center"
+                                       Foreground="{StaticResource TextBrush}" />
+                            <Button Grid.Column="3" Style="{StaticResource GhostButton}" Padding="8,2" Content="+"
+                                    Command="{Binding MotionDyPlusCommand}" />
+                        </Grid>
+
+                        <Grid Margin="0,0,0,8">
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="30" />
+                                <ColumnDefinition Width="Auto" />
+                                <ColumnDefinition Width="Auto" />
+                                <ColumnDefinition Width="Auto" />
+                            </Grid.ColumnDefinitions>
+                            <TextBlock Grid.Column="0" Text="{Binding Source={x:Static loc:Loc.I}, Path=[creator.motion.frames]}"
+                                       FontSize="10" VerticalAlignment="Center"
+                                       Foreground="{StaticResource TextMutedBrush}" />
+                            <Button Grid.Column="1" Style="{StaticResource GhostButton}" Padding="8,2" Content="−"
+                                    Command="{Binding MotionFramesMinusCommand}" />
+                            <TextBlock Grid.Column="2" Text="{Binding MotionFrames}" FontSize="12" Width="28"
+                                       TextAlignment="Center" VerticalAlignment="Center"
+                                       Foreground="{StaticResource TextBrush}" />
+                            <Button Grid.Column="3" Style="{StaticResource GhostButton}" Padding="8,2" Content="+"
+                                    Command="{Binding MotionFramesPlusCommand}" />
+                        </Grid>
+
+                        <WrapPanel>
+                            <RadioButton Style="{StaticResource LangChip}" GroupName="motion" Margin="0,0,6,6"
+                                         Content="{Binding Source={x:Static loc:Loc.I}, Path=[creator.motion.linear]}"
+                                         IsChecked="{Binding MotionLinear}" />
+                            <RadioButton Style="{StaticResource LangChip}" GroupName="motion" Margin="0,0,6,6"
+                                         Content="{Binding Source={x:Static loc:Loc.I}, Path=[creator.motion.bounce]}"
+                                         IsChecked="{Binding MotionBounce}" />
+                        </WrapPanel>
+
+                        <ToggleButton Style="{StaticResource ChipToggle}" Margin="0,0,0,10"
+                                      HorizontalAlignment="Left"
+                                      Content="{Binding Source={x:Static loc:Loc.I}, Path=[creator.motion.trail]}"
+                                      IsChecked="{Binding MotionTrail}" />
+
+                        <Button Style="{StaticResource PrimaryButton}" Padding="12,6" HorizontalAlignment="Left"
+                                Content="{Binding Source={x:Static loc:Loc.I}, Path=[creator.motion.generate]}"
+                                Command="{Binding GenerateMotionCommand}" />
                     </StackPanel>
 
-                    <Border Height="1" Background="{StaticResource BorderBrush}" Margin="0,10,0,14" />
+                    <!-- ===== кадри ===== -->
+                    <StackPanel Visibility="{Binding TabFrames, Converter={StaticResource BoolToVis}}">
+                        <DockPanel Margin="0,0,0,8">
+                            <TextBlock DockPanel.Dock="Left" Style="{StaticResource SectionTitle}"
+                                       Text="{Binding Source={x:Static loc:Loc.I}, Path=[creator.frames]}" />
+                            <TextBlock Text="{Binding FrameCount}" FontSize="10" HorizontalAlignment="Right"
+                                       Foreground="{StaticResource TextMutedBrush}" />
+                        </DockPanel>
 
-                    <!-- швидкість -->
-                    <TextBlock Style="{StaticResource SectionTitle}"
-                               Text="{Binding Source={x:Static loc:Loc.I}, Path=[creator.speed]}" />
-                    <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
-                        <Button Style="{StaticResource GhostButton}" Padding="9,5" Content="−"
-                                Command="{Binding SlowerCommand}" />
-                        <TextBlock Text="{Binding SpeedLabel}" FontSize="12" Margin="10,0"
-                                   VerticalAlignment="Center" Foreground="{StaticResource TextBrush}" />
-                        <Button Style="{StaticResource GhostButton}" Padding="9,5" Content="+"
-                                Command="{Binding FasterCommand}" />
+                        <WrapPanel>
+                            <Button Style="{StaticResource GhostButton}" Padding="10,5" Margin="0,0,6,6"
+                                    Content="{Binding Source={x:Static loc:Loc.I}, Path=[creator.frame.add]}"
+                                    Command="{Binding AddFrameCommand}" />
+                            <Button Style="{StaticResource GhostButton}" Padding="10,5" Margin="0,0,6,6"
+                                    Content="{Binding Source={x:Static loc:Loc.I}, Path=[creator.frame.copy]}"
+                                    Command="{Binding CopyFrameCommand}" />
+                            <Button Style="{StaticResource GhostButton}" Padding="10,5" Margin="0,0,6,6"
+                                    Content="{Binding Source={x:Static loc:Loc.I}, Path=[creator.frame.clear]}"
+                                    Command="{Binding ClearFrameCommand}" />
+                            <Button Style="{StaticResource GhostButton}" Padding="10,5" Margin="0,0,6,6"
+                                    Content="{Binding Source={x:Static loc:Loc.I}, Path=[creator.frame.delete]}"
+                                    Command="{Binding DeleteFrameCommand}" />
+                        </WrapPanel>
+
+                        <StackPanel Orientation="Horizontal" Margin="0,2,0,10">
+                            <Button Style="{StaticResource GhostButton}" Padding="9,3" Content="‹"
+                                    Command="{Binding MoveLeftCommand}"
+                                    ToolTip="{Binding Source={x:Static loc:Loc.I}, Path=[creator.frame.left]}" />
+                            <Button Style="{StaticResource GhostButton}" Padding="9,3" Margin="6,0,0,0" Content="›"
+                                    Command="{Binding MoveRightCommand}"
+                                    ToolTip="{Binding Source={x:Static loc:Loc.I}, Path=[creator.frame.right]}" />
+                            <Button Style="{StaticResource GhostButton}" Padding="10,3" Margin="12,0,0,0"
+                                    Content="{Binding Source={x:Static loc:Loc.I}, Path=[creator.frame.next]}"
+                                    Command="{Binding CopyNextCommand}"
+                                    ToolTip="{Binding Source={x:Static loc:Loc.I}, Path=[creator.frame.next.hint]}" />
+                        </StackPanel>
+
+                        <TextBlock Style="{StaticResource SectionTitle}"
+                                   Text="{Binding Source={x:Static loc:Loc.I}, Path=[creator.speed]}" />
+                        <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                            <Button Style="{StaticResource GhostButton}" Padding="9,5" Content="−"
+                                    Command="{Binding SlowerCommand}" />
+                            <TextBlock Text="{Binding SpeedLabel}" FontSize="12" Margin="10,0"
+                                       VerticalAlignment="Center" Foreground="{StaticResource TextBrush}" />
+                            <Button Style="{StaticResource GhostButton}" Padding="9,5" Content="+"
+                                    Command="{Binding FasterCommand}" />
+                        </StackPanel>
                     </StackPanel>
 
-                    <Border Height="1" Background="{StaticResource BorderBrush}" Margin="0,14,0,12" />
-
-                    <TextBlock Text="{Binding StatusText}" FontSize="11" Margin="2,0,2,0" TextWrapping="Wrap"
+                    <TextBlock Text="{Binding StatusText}" FontSize="11" Margin="2,14,2,0" TextWrapping="Wrap"
                                Visibility="{Binding HasStatus, Converter={StaticResource BoolToVis}}">
                         <TextBlock.Style>
                             <Style TargetType="TextBlock">

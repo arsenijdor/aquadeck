@@ -610,24 +610,48 @@ public partial class App : Application
                    $"мітка переїхала: {(markMoved ? "так" : "НІ")}");
         pass &= moved && markMoved;
 
-        // права кнопка: виділили область → вона переїхала в наступний кадр
+        // права кнопка: копія області в наступний кадр (поточний лишається) + «в руці»
         var viewModel = new CreatorViewModel(new CatalogStore(Path.Combine(dir, "vm")));
         PixelOps.Stamp(viewModel.CanvasFrame, 10, 10, 4, false);
-        int firstFramePixels = CountPixels(viewModel.CanvasFrame);
-        viewModel.CopyFrame();
-        viewModel.SelectFrame(0);
+        int stampPixels = CountPixels(viewModel.CanvasFrame);
 
         viewModel.BeginStroke(8, 8, MouseButton.Right);
         viewModel.ContinueStroke(16, 16);
         viewModel.EndStroke();
 
-        bool selectionOk = CountPixels(viewModel.Document.Frames[0]) == 0
-                           && CountPixels(viewModel.Document.Frames[1]) >= firstFramePixels
-                           && viewModel.Document.ActiveIndex == 1;
-        report.Add($"перенесення області: кадр 1 → {CountPixels(viewModel.Document.Frames[0])} px, " +
-                   $"кадр 2 → {CountPixels(viewModel.Document.Frames[1])} px, активний {viewModel.Document.ActiveIndex + 1} " +
-                   $"({(selectionOk ? "ок" : "зламано")})");
-        pass &= selectionOk;
+        bool copyOk = viewModel.Document.Count == 2
+                      && CountPixels(viewModel.Document.Frames[0]) == stampPixels
+                      && CountPixels(viewModel.Document.Frames[1]) == stampPixels
+                      && viewModel.Document.ActiveIndex == 1
+                      && viewModel.HasFloatingSelection;
+        report.Add($"копія області: кадр 1 → {CountPixels(viewModel.Document.Frames[0])} px, " +
+                   $"кадр 2 → {CountPixels(viewModel.Document.Frames[1])} px, активний " +
+                   $"{viewModel.Document.ActiveIndex + 1}, у руці: {viewModel.HasFloatingSelection} " +
+                   $"({(copyOk ? "ок" : "зламано")})");
+        pass &= copyOk;
+
+        // стрілки рухають виділене, а не кадри
+        viewModel.NudgeSelection(5, 3);
+        MonoCanvas shifted = MonoCanvas.Wrap(viewModel.Document.Frames[1]);
+        bool nudgeOk = shifted.Get(15, 13) && !shifted.Get(10, 10);
+        report.Add($"зсув виділеного на 5,3: {(nudgeOk ? "ок" : "зламано")}");
+        pass &= nudgeOk;
+
+        viewModel.CommitFloating();
+        pass &= !viewModel.HasFloatingSelection;
+
+        // генератор руху: 5 кадрів із кроком 3 → додає 4
+        viewModel.MotionDx = 3;
+        viewModel.MotionDy = 0;
+        viewModel.MotionFrames = 5;
+        viewModel.MotionBounce = false;
+        int beforeMotion = viewModel.Document.Count;
+        viewModel.GenerateMotion();
+        bool motionOk = viewModel.Document.Count == beforeMotion + 4;
+        report.Add($"генератор руху: кадрів {beforeMotion} → {viewModel.Document.Count} " +
+                   $"({(motionOk ? "ок" : "зламано")}), фон не розмножується: " +
+                   $"{CountPixels(viewModel.Document.Frames[^1])}");
+        pass &= motionOk;
 
         // стрілки: вправо на останньому кадрі створює новий, вліво повертає
         int framesBefore = viewModel.Document.Count;

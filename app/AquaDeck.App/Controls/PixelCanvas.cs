@@ -1,6 +1,7 @@
 using System.Windows;
 using System.Windows.Input;
 using System.Windows.Media;
+using System.Windows.Media.Animation;
 using System.Windows.Media.Imaging;
 using AquaDeck.Core.Drawing;
 
@@ -38,6 +39,16 @@ public sealed class PixelCanvas : FrameworkElement
     public static readonly DependencyProperty SelectionProperty = DependencyProperty.Register(
         nameof(Selection), typeof(Rect), typeof(PixelCanvas),
         new FrameworkPropertyMetadata(Rect.Empty, FrameworkPropertyMetadataOptions.AffectsRender));
+
+    /// <summary>Лічильник переходів між кадрами: зміна запускає коротку анімацію появи.</summary>
+    public static readonly DependencyProperty SwitchTokenProperty = DependencyProperty.Register(
+        nameof(SwitchToken), typeof(int), typeof(PixelCanvas),
+        new FrameworkPropertyMetadata(0, FrameworkPropertyMetadataOptions.None, OnSwitchTokenChanged));
+
+    /// <summary>Звідки «в'їжджає» кадр: +1 справа, −1 зліва.</summary>
+    public static readonly DependencyProperty SwitchShiftProperty = DependencyProperty.Register(
+        nameof(SwitchShift), typeof(double), typeof(PixelCanvas),
+        new FrameworkPropertyMetadata(1.0));
 
     private readonly WriteableBitmap _bitmap = new(
         MonoCanvas.Width, MonoCanvas.Height, 96, 96, PixelFormats.Bgra32, null);
@@ -92,6 +103,18 @@ public sealed class PixelCanvas : FrameworkElement
         set => SetValue(SelectionProperty, value);
     }
 
+    public int SwitchToken
+    {
+        get => (int)GetValue(SwitchTokenProperty);
+        set => SetValue(SwitchTokenProperty, value);
+    }
+
+    public double SwitchShift
+    {
+        get => (double)GetValue(SwitchShiftProperty);
+        set => SetValue(SwitchShiftProperty, value);
+    }
+
     public event Action<int, int, MouseButton>? PixelPressed;
     public event Action<int, int>? PixelMoved;
     public event Action<int, int>? PixelReleased;
@@ -121,7 +144,11 @@ public sealed class PixelCanvas : FrameworkElement
             context.DrawImage(_bitmap, area);
         }
 
-        if (!ShowGrid) return;
+        if (!ShowGrid)
+        {
+            DrawSelection(context, zoom);
+            return;
+        }
 
         // спершу сітка по 8 пікселях (вона завжди), потім поверх — піксельна, коли зум великий.
         // На 8x і більше вона має бути помітна, інакше по ній неможливо попасти олівцем.
@@ -142,7 +169,11 @@ public sealed class PixelCanvas : FrameworkElement
             context.DrawLine(blockPen, new Point(0, py), new Point(area.Width, py));
         }
 
-        if (zoom < 8) return;
+        if (zoom < 8)
+        {
+            DrawSelection(context, zoom);
+            return;
+        }
 
         for (int x = 0; x <= MonoCanvas.Width; x++)
         {
@@ -158,6 +189,12 @@ public sealed class PixelCanvas : FrameworkElement
             context.DrawLine(pixelPen, new Point(0, py), new Point(area.Width, py));
         }
 
+        DrawSelection(context, zoom);
+    }
+
+    /// <summary>Рамка виділення: штриховка всередині плюс пунктирний контур.</summary>
+    private void DrawSelection(DrawingContext context, double zoom)
+    {
         Rect selection = Selection;
         if (selection.IsEmpty) return;
 
@@ -169,9 +206,22 @@ public sealed class PixelCanvas : FrameworkElement
         {
             DashStyle = new DashStyle(new double[] { 4, 3 }, 0),
         };
-        var tint = new SolidColorBrush(Color.FromArgb(0x18, 0xFF, 0xFF, 0xFF));
 
-        context.DrawRectangle(tint, dashed, selRect);
+        // штриховка всередині рамки: видно навіть там, де полотно вже біле
+        var hatchBrush = new SolidColorBrush(Color.FromArgb(0x66, 0xFF, 0xFF, 0xFF));
+        var hatchPen = new Pen(hatchBrush, 1);
+        double step = Math.Max(4, zoom);
+
+        context.PushClip(new RectangleGeometry(selRect));
+        for (double x0 = selRect.Left - selRect.Height; x0 < selRect.Right; x0 += step)
+        {
+            context.DrawLine(hatchPen,
+                new Point(x0, selRect.Bottom),
+                new Point(x0 + selRect.Height, selRect.Top));
+        }
+        context.Pop();
+
+        context.DrawRectangle(null, dashed, selRect);
     }
 
     /// <summary>1-бітний кадр → Bgra32-картинка; shade — 0xFF біле, інакше сірий для «цибулини».</summary>
@@ -200,6 +250,34 @@ public sealed class PixelCanvas : FrameworkElement
 
     private static void OnImageChanged(DependencyObject d, DependencyPropertyChangedEventArgs e) =>
         ((PixelCanvas)d).InvalidateVisual();
+
+    private static void OnSwitchTokenChanged(DependencyObject d, DependencyPropertyChangedEventArgs e) =>
+        ((PixelCanvas)d).PlaySwitchAnimation();
+
+    /// <summary>
+    /// Коротка поява кадру: легкий зсув із боку переходу плюс проявлення.
+    /// Без цього зміна кадру на 128x64 непомітна — усе чорне, різниця в кількох пікселях.
+    /// </summary>
+    private void PlaySwitchAnimation()
+    {
+        if (RenderTransform is not TranslateTransform shift)
+        {
+            shift = new TranslateTransform();
+            RenderTransform = shift;
+        }
+
+        var fade = new DoubleAnimation(0.35, 1, TimeSpan.FromMilliseconds(150))
+        {
+            EasingFunction = new QuadraticEase { EasingMode = EasingMode.EaseOut },
+        };
+        BeginAnimation(OpacityProperty, fade);
+
+        var slide = new DoubleAnimation(SwitchShift * 12, 0, TimeSpan.FromMilliseconds(170))
+        {
+            EasingFunction = new CubicEase { EasingMode = EasingMode.EaseOut },
+        };
+        shift.BeginAnimation(TranslateTransform.XProperty, slide);
+    }
 
     // ---------- миша ----------
 

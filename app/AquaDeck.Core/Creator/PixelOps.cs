@@ -138,6 +138,62 @@ public static class PixelOps
         }
     }
 
+    /// <summary>Вирізає область у окремий 1-бітний «спрайт» (той самий XBM-розклад, початок у 0,0).</summary>
+    public static byte[] ExtractRegion(byte[] frame, int x, int y, int width, int height)
+    {
+        var sprite = new byte[MonoCanvas.ByteSize];
+        var from = new FrameWriter(frame);
+        var to = new FrameWriter(sprite);
+
+        for (int j = 0; j < height; j++)
+        {
+            for (int i = 0; i < width; i++)
+            {
+                if (from.Get(x + i, y + j)) to.Set(i, j);
+            }
+        }
+
+        return sprite;
+    }
+
+    /// <summary>Накладає спрайт на кадр (біле додається, чорне нічого не робить).</summary>
+    public static void OrBitmap(byte[] frame, byte[] sprite, int x, int y)
+    {
+        var from = new FrameWriter(sprite);
+        var to = new FrameWriter(frame);
+
+        for (int j = 0; j < MonoCanvas.Height; j++)
+        {
+            for (int i = 0; i < MonoCanvas.Width; i++)
+            {
+                if (from.Get(i, j)) to.Set(x + i, y + j);
+            }
+        }
+    }
+
+    /// <summary>Прибирає спрайт із кадру — щоб отримати «фон без об'єкта».</summary>
+    public static void RemoveBitmap(byte[] frame, byte[] sprite, int x, int y)
+    {
+        var from = new FrameWriter(sprite);
+        var to = new FrameWriter(frame);
+
+        for (int j = 0; j < MonoCanvas.Height; j++)
+        {
+            for (int i = 0; i < MonoCanvas.Width; i++)
+            {
+                if (from.Get(i, j)) to.Unset(x + i, y + j);
+            }
+        }
+    }
+
+    /// <summary>Скільки білих пікселів у кадрі.</summary>
+    public static int CountPixels(byte[] frame)
+    {
+        int count = 0;
+        foreach (byte value in frame) count += System.Numerics.BitOperations.PopCount(value);
+        return count;
+    }
+
     private static IEnumerable<(int, int)> Neighbours(int x, int y)
     {
         yield return (x + 1, y);

@@ -72,6 +72,18 @@ public sealed class CreatorDocument
         ActiveIndex = to;
     }
 
+    /// <summary>Додає кадр із готовим вмістом у кінець (генератор руху).</summary>
+    public int Append(byte[] frame)
+    {
+        if (!CanAdd) return ActiveIndex;
+        if (frame.Length != MonoCanvas.ByteSize)
+            throw new ArgumentException("кадр має бути 1024 байти", nameof(frame));
+
+        _frames.Insert(ActiveIndex + 1, frame);
+        ActiveIndex++;
+        return ActiveIndex;
+    }
+
     public void ClearActive() => Array.Clear(Active);
 
     /// <summary>Блоб для плати й для файлу каталогу.</summary>

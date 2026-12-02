@@ -63,10 +63,28 @@ public sealed class CreatorViewModel : INotifyPropertyChanged
     private int _textX, _textY;
     private string _textLine = string.Empty;
 
-    // виділення правою кнопкою: вирізати область і перенести в наступний кадр
+    // виділення правою кнопкою: копія області в наступний кадр + «в руці» під стрілки
     private bool _selecting;
     private int _selStartX, _selStartY, _selEndX, _selEndY;
     private Rect _selectionRect = Rect.Empty;
+    private byte[]? _spriteBits;
+    private int _spriteW, _spriteH, _spriteX, _spriteY;
+    private byte[]? _floatBase;
+    private bool _floating;
+
+    // генератор руху
+    private int _motionDx = 2;
+    private int _motionDy;
+    private int _motionFrames = 12;
+    private bool _motionBounce = true;
+    private bool _motionTrail;
+
+    // анімація переходу між кадрами
+    private int _switchToken;
+    private double _switchShift = 1;
+
+    // вкладка правої панелі: 0 — пензлі, 1 — рух, 2 — кадри
+    private int _tab;
 
     public CreatorViewModel(CatalogStore? catalog = null)
     {
@@ -93,6 +111,14 @@ public sealed class CreatorViewModel : INotifyPropertyChanged
         FasterCommand = new RelayCommand(() => Fps += 5);
         MoveLeftCommand = new RelayCommand(() => MoveActive(-1));
         MoveRightCommand = new RelayCommand(() => MoveActive(1));
+        CopyNextCommand = new RelayCommand(CopyFloatingToNext);
+        GenerateMotionCommand = new RelayCommand(GenerateMotion);
+        MotionDxMinusCommand = new RelayCommand(() => MotionDx--);
+        MotionDxPlusCommand = new RelayCommand(() => MotionDx++);
+        MotionDyMinusCommand = new RelayCommand(() => MotionDy--);
+        MotionDyPlusCommand = new RelayCommand(() => MotionDy++);
+        MotionFramesMinusCommand = new RelayCommand(() => MotionFrames -= 2);
+        MotionFramesPlusCommand = new RelayCommand(() => MotionFrames += 2);
         SaveCommand = new RelayCommand(async () => await SaveAsync());
         SendCommand = new RelayCommand(async () => await SendAsync());
 
@@ -182,6 +208,7 @@ public sealed class CreatorViewModel : INotifyPropertyChanged
         {
             if (_tool == value) return;
             EndText();
+            CommitFloating();
             _tool = value;
             Raise(nameof(Tool));
             Raise(nameof(IsPencil));
@@ -292,8 +319,43 @@ public sealed class CreatorViewModel : INotifyPropertyChanged
     public RelayCommand FasterCommand { get; private set; } = null!;
     public RelayCommand MoveLeftCommand { get; private set; } = null!;
     public RelayCommand MoveRightCommand { get; private set; } = null!;
+    public RelayCommand CopyNextCommand { get; private set; } = null!;
+    public RelayCommand GenerateMotionCommand { get; private set; } = null!;
+    public RelayCommand MotionDxMinusCommand { get; private set; } = null!;
+    public RelayCommand MotionDxPlusCommand { get; private set; } = null!;
+    public RelayCommand MotionDyMinusCommand { get; private set; } = null!;
+    public RelayCommand MotionDyPlusCommand { get; private set; } = null!;
+    public RelayCommand MotionFramesMinusCommand { get; private set; } = null!;
+    public RelayCommand MotionFramesPlusCommand { get; private set; } = null!;
 
     public string ToolHint => _tool == CreatorTool.Text ? Loc.I["creator.text.hint"] : string.Empty;
+
+    public bool TabBrushes
+    {
+        get => _tab == 0;
+        set { if (value) SetTab(0); }
+    }
+
+    public bool TabMotion
+    {
+        get => _tab == 1;
+        set { if (value) SetTab(1); }
+    }
+
+    public bool TabFrames
+    {
+        get => _tab == 2;
+        set { if (value) SetTab(2); }
+    }
+
+    private void SetTab(int tab)
+    {
+        if (_tab == tab) return;
+        _tab = tab;
+        Raise(nameof(TabBrushes));
+        Raise(nameof(TabMotion));
+        Raise(nameof(TabFrames));
+    }
 
     // ---------- кадри й час ----------
 
@@ -363,13 +425,14 @@ public sealed class CreatorViewModel : INotifyPropertyChanged
     {
         Stop();
 
-        // права кнопка — не малювання: виділяємо область і переносимо її в наступний кадр
+        // права кнопка — не малювання: виділяємо область і копіюємо її в наступний кадр
         if (button == MouseButton.Right && _tool != CreatorTool.Text)
         {
             BeginSelection(x, y);
             return;
         }
 
+        CommitFloating();
         bool erase = _tool == CreatorTool.Eraser;
 
         if (_tool == CreatorTool.Text)
@@ -464,12 +527,16 @@ public sealed class CreatorViewModel : INotifyPropertyChanged
 
     public Rect SelectionRect => _selectionRect;
 
-    /// <summary>Скільки кадрів у документі — для тестів і дрібних перевірок.</summary>
+    /// <summary>Виділення «в руці»: стрілки рухають його, Enter — закріпити.</summary>
+    public bool HasFloatingSelection => _floating;
+
+    /// <summary>Документ — для тестів і дрібних перевірок.</summary>
     internal CreatorDocument Document => _document;
 
     private void BeginSelection(int x, int y)
     {
         EndText();
+        CommitFloating();
         _selecting = true;
         _selStartX = _selEndX = x;
         _selStartY = _selEndY = y;
@@ -488,8 +555,8 @@ public sealed class CreatorViewModel : INotifyPropertyChanged
     }
 
     /// <summary>
-    /// Вирізає виділене з поточного кадру і вставляє в наступний (за потреби створює його),
-    /// активним стає наступний кадр — саме «перенести на кадр далі».
+    /// Копіює виділене в наступний кадр (поточний лишається як був — це копія, не перенесення).
+    /// Наступний кадр стає активним, а виділення лишається «в руці»: стрілки рухають його.
     /// </summary>
     private void CommitSelection()
     {
@@ -502,31 +569,223 @@ public sealed class CreatorViewModel : INotifyPropertyChanged
         int x = (int)selection.X, y = (int)selection.Y;
         int w = (int)selection.Width, h = (int)selection.Height;
 
-        PushUndo();
-        byte[] source = _document.Active;
-        int target = _document.ActiveIndex + 1;
-
-        if (target >= _document.Count)
+        byte[] bits = PixelOps.ExtractRegion(_document.Active, x, y, w, h);
+        if (PixelOps.CountPixels(bits) == 0)
         {
-            if (!_document.CanAdd)
-            {
-                SetStatus(Loc.I["creator.frames.limit"], true);
-                return;
-            }
+            SetStatus(Loc.I["creator.selection.empty"], true);
+            return;
+        }
 
+        PushUndo();
+
+        if (_document.ActiveIndex + 1 < _document.Count)
+        {
+            _document.Select(_document.ActiveIndex + 1);
+        }
+        else if (_document.CanAdd)
+        {
             _document.Add();
         }
         else
         {
-            _document.Select(target);
+            SetStatus(Loc.I["creator.frames.limit"], true);
+            return;
         }
 
-        PixelOps.CopyRegion(source, _document.Active, x, y, w, h);
-        PixelOps.ClearRegion(source, x, y, w, h);
+        _spriteBits = bits;
+        _spriteW = w;
+        _spriteH = h;
+        _spriteX = x;
+        _spriteY = y;
+        _floatBase = (byte[])_document.Active.Clone();
+        _floating = true;
+
+        PixelOps.OrBitmap(_document.Active, bits, x, y);
 
         RebuildThumbs();
         RefreshCanvas();
-        SetStatus($"{Loc.I["creator.selection.moved"]} · {w}×{h}", false);
+        RaiseFloating();
+        _selectionRect = new Rect(x, y, w, h);
+        Raise(nameof(SelectionRect));
+        SetStatus($"{Loc.I["creator.selection.copied"]} · {w}×{h}", false);
+    }
+
+    /// <summary>Зсуває виділене на dx,dy пікселів (стрілки; Shift — по 4).</summary>
+    public bool NudgeSelection(int dx, int dy)
+    {
+        if (!_floating || _spriteBits is null || _floatBase is null) return false;
+
+        int nx = Math.Clamp(_spriteX + dx, 0, MonoCanvas.Width - _spriteW);
+        int ny = Math.Clamp(_spriteY + dy, 0, MonoCanvas.Height - _spriteH);
+        if (nx != _spriteX || ny != _spriteY)
+        {
+            _spriteX = nx;
+            _spriteY = ny;
+            RenderFloating();
+        }
+
+        return true;
+    }
+
+    private void RenderFloating()
+    {
+        if (_spriteBits is null || _floatBase is null) return;
+
+        Array.Copy(_floatBase, _document.Active, MonoCanvas.ByteSize);
+        PixelOps.OrBitmap(_document.Active, _spriteBits, _spriteX, _spriteY);
+
+        _selectionRect = new Rect(_spriteX, _spriteY, _spriteW, _spriteH);
+        Raise(nameof(SelectionRect));
+        CommitFrame();
+    }
+
+    /// <summary>Закріплює виділене в кадрі (Enter або зміна інструмента/кадру).</summary>
+    public void CommitFloating()
+    {
+        if (!_floating) return;
+
+        _floating = false;
+        _floatBase = null;
+        _selectionRect = Rect.Empty;
+        Raise(nameof(SelectionRect));
+        Raise(nameof(HasFloatingSelection));
+        RefreshThumb(_document.ActiveIndex);
+    }
+
+    /// <summary>«Далі»: закріпити поточний кадр і скопіювати виділене в наступний на тому ж місці.</summary>
+    public void CopyFloatingToNext()
+    {
+        if (_spriteBits is null || _spriteW == 0)
+        {
+            SetStatus(Loc.I["creator.selection.empty"], true);
+            return;
+        }
+
+        CommitFloating();
+        PushUndo();
+
+        if (_document.ActiveIndex + 1 < _document.Count)
+        {
+            _document.Select(_document.ActiveIndex + 1);
+        }
+        else if (_document.CanAdd)
+        {
+            _document.Add();
+        }
+        else
+        {
+            SetStatus(Loc.I["creator.frames.limit"], true);
+            return;
+        }
+
+        _floatBase = (byte[])_document.Active.Clone();
+        _floating = true;
+        PixelOps.OrBitmap(_document.Active, _spriteBits, _spriteX, _spriteY);
+
+        RebuildThumbs();
+        RefreshCanvas();
+        RaiseFloating();
+        _selectionRect = new Rect(_spriteX, _spriteY, _spriteW, _spriteH);
+        Raise(nameof(SelectionRect));
+    }
+
+    private void RaiseFloating()
+    {
+        Raise(nameof(HasFloatingSelection));
+        Raise(nameof(SelectionRect));
+    }
+
+    // ---------- генератор руху ----------
+
+    public int MotionDx
+    {
+        get => _motionDx;
+        set
+        {
+            int clamped = Math.Clamp(value, -8, 8);
+            if (_motionDx == clamped) return;
+            _motionDx = clamped;
+            Raise(nameof(MotionDx));
+        }
+    }
+
+    public int MotionDy
+    {
+        get => _motionDy;
+        set
+        {
+            int clamped = Math.Clamp(value, -8, 8);
+            if (_motionDy == clamped) return;
+            _motionDy = clamped;
+            Raise(nameof(MotionDy));
+        }
+    }
+
+    public int MotionFrames
+    {
+        get => _motionFrames;
+        set
+        {
+            int clamped = Math.Clamp(value, 2, 60);
+            if (_motionFrames == clamped) return;
+            _motionFrames = clamped;
+            Raise(nameof(MotionFrames));
+        }
+    }
+
+    public bool MotionBounce
+    {
+        get => _motionBounce;
+        set
+        {
+            if (_motionBounce == value) return;
+            _motionBounce = value;
+            Raise(nameof(MotionBounce));
+            Raise(nameof(MotionLinear));
+        }
+    }
+
+    public bool MotionLinear
+    {
+        get => !_motionBounce;
+        set { if (value) MotionBounce = false; }
+    }
+
+    public bool MotionTrail
+    {
+        get => _motionTrail;
+        set
+        {
+            if (_motionTrail == value) return;
+            _motionTrail = value;
+            Raise(nameof(MotionTrail));
+        }
+    }
+
+    /// <summary>Малює рух по кадрах із останнього виділення.</summary>
+    public void GenerateMotion()
+    {
+        if (_spriteBits is null || _spriteW == 0)
+        {
+            SetStatus(Loc.I["creator.motion.needSelection"], true);
+            return;
+        }
+
+        CommitFloating();
+        PushUndo();
+
+        int added = MotionGenerator.Generate(
+            _document, _spriteBits, _spriteW, _spriteH, _spriteX, _spriteY,
+            _motionBounce ? MotionMode.Bounce : MotionMode.Linear,
+            _motionDx, _motionDy, _motionFrames, _motionTrail);
+
+        RebuildThumbs();
+        RefreshCanvas();
+        BumpSwitch(1);
+
+        SetStatus(added > 0
+            ? $"{Loc.I["creator.motion.done"]} · +{added} {Loc.I["meta.frames"]}"
+            : Loc.I["creator.motion.none"], added == 0);
     }
 
     // ---------- кадри з клавіатури ----------
@@ -534,6 +793,8 @@ public sealed class CreatorViewModel : INotifyPropertyChanged
     /// <summary>Наступний кадр; на останньому — створює новий (стрілка вправо).</summary>
     public void NextFrame()
     {
+        CommitFloating();
+
         if (_document.ActiveIndex + 1 < _document.Count)
         {
             SelectFrame(_document.ActiveIndex + 1);
@@ -550,7 +811,27 @@ public sealed class CreatorViewModel : INotifyPropertyChanged
     }
 
     /// <summary>Попередній кадр (стрілка вліво).</summary>
-    public void PreviousFrame() => SelectFrame(Math.Max(0, _document.ActiveIndex - 1));
+    public void PreviousFrame()
+    {
+        CommitFloating();
+        SelectFrame(Math.Max(0, _document.ActiveIndex - 1));
+    }
+
+    // ---------- перехід між кадрами ----------
+
+    /// <summary>Лічильник переходів: полотно робить коротку анімацію, коли він змінюється.</summary>
+    public int SwitchToken => _switchToken;
+
+    /// <summary>Напрямок переходу: +1 уперед, −1 назад — щоб кадр «в'їжджав» із потрібного боку.</summary>
+    public double SwitchShift => _switchShift;
+
+    private void BumpSwitch(int direction)
+    {
+        _switchToken++;
+        _switchShift = direction;
+        Raise(nameof(SwitchToken));
+        Raise(nameof(SwitchShift));
+    }
 
     /// <summary>Символ з клавіатури для текстового інструмента.</summary>
     public void TypeCharacter(char character)
@@ -613,13 +894,18 @@ public sealed class CreatorViewModel : INotifyPropertyChanged
     {
         if ((uint)index >= _document.Count) return;
         EndText();
+        CommitFloating();
         Stop();
+
+        int previous = _document.ActiveIndex;
         _document.Select(index);
+
         foreach (FrameThumbViewModel thumb in Frames)
         {
             thumb.IsActive = Frames.IndexOf(thumb) == _document.ActiveIndex;
         }
 
+        if (index != previous) BumpSwitch(index > previous ? 1 : -1);
         Raise(nameof(FrameCount));
         RefreshCanvas();
     }
@@ -632,6 +918,7 @@ public sealed class CreatorViewModel : INotifyPropertyChanged
         _document.Add();
         RebuildThumbs();
         RefreshCanvas();
+        BumpSwitch(1);
         SetStatus(string.Empty, false);
     }
 
@@ -734,6 +1021,7 @@ public sealed class CreatorViewModel : INotifyPropertyChanged
     {
         Stop();
         EndText();
+        CommitFloating();
         _selecting = false;
         _selectionRect = Rect.Empty;
         Raise(nameof(SelectionRect));
@@ -832,6 +1120,12 @@ public sealed class CreatorViewModel : INotifyPropertyChanged
         _document.Select(1);
         RebuildThumbs();
         RefreshCanvas();
+
+        // для знімків показуємо, як виглядає виділення зі штриховкою та копією в наступний кадр
+        BeginStroke(66, 22, MouseButton.Right);
+        ContinueStroke(102, 46);
+        EndStroke();
+        SetTab(1);
     }
 
     // ---------- службове ----------
