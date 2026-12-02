@@ -45,66 +45,14 @@
                                   Content="{Binding Source={x:Static loc:Loc.I}, Path=[nav.creator]}" />
                 </StackPanel>
 
-                <DockPanel Grid.Row="2" Margin="18,20,18,10">
-                    <TextBlock DockPanel.Dock="Top"
-                               Text="{Binding Source={x:Static loc:Loc.I}, Path=[catalog.history]}"
-                               FontSize="10" FontWeight="SemiBold" Margin="2,0,0,8"
+                <StackPanel Grid.Row="2" Margin="18,22,18,10">
+                    <TextBlock Text="{Binding Source={x:Static loc:Loc.I}, Path=[sidebar.hint.title]}"
+                               FontSize="10" FontWeight="SemiBold" Margin="2,0,0,6"
                                Foreground="{StaticResource TextMutedBrush}" />
-                    <ScrollViewer VerticalScrollBarVisibility="Auto"
-                                  HorizontalScrollBarVisibility="Disabled">
-                        <StackPanel>
-                            <TextBlock Text="{Binding Source={x:Static loc:Loc.I}, Path=[catalog.history.empty]}"
-                                       FontSize="11" Margin="2,2,0,0" TextWrapping="Wrap"
-                                       Foreground="{StaticResource TextMutedBrush}"
-                                       Visibility="{Binding HistoryEmpty, Converter={StaticResource BoolToVis}}" />
-                            <ItemsControl ItemsSource="{Binding History}">
-                                <ItemsControl.ItemTemplate>
-                                    <DataTemplate>
-                                        <Border>
-                                            <StackPanel>
-                                                <TextBlock Text="{Binding Title}" FontSize="12"
-                                                           Foreground="{StaticResource TextBrush}" />
-                                                <TextBlock Text="{Binding Detail}" FontSize="10"
-                                                           TextWrapping="Wrap" Margin="0,1,0,0"
-                                                           Foreground="{StaticResource TextMutedBrush}" />
-                                            </StackPanel>
-                                            <Border.Style>
-                                                <Style TargetType="Border" BasedOn="{StaticResource AnimRow}">
-                                                    <Style.Triggers>
-                                                        <DataTrigger Binding="{Binding Ok}" Value="False">
-                                                            <Setter Property="BorderBrush" Value="{StaticResource DangerBrush}" />
-                                                            <Setter Property="BorderThickness" Value="2,0,0,0" />
-                                                        </DataTrigger>
-                                                        <!-- новий запис в'їжджає згори, а не з'являється ривком -->
-                                                        <EventTrigger RoutedEvent="Loaded">
-                                                            <BeginStoryboard>
-                                                                <Storyboard>
-                                                                    <DoubleAnimation Storyboard.TargetProperty="Opacity"
-                                                                                     From="0" To="1" Duration="0:0:0.22" />
-                                                                    <DoubleAnimation Storyboard.TargetProperty="(UIElement.RenderTransform).(TranslateTransform.X)"
-                                                                                     From="-8" To="0" Duration="0:0:0.28">
-                                                                        <DoubleAnimation.EasingFunction>
-                                                                            <CubicEase EasingMode="EaseOut" />
-                                                                        </DoubleAnimation.EasingFunction>
-                                                                    </DoubleAnimation>
-                                                                </Storyboard>
-                                                            </BeginStoryboard>
-                                                        </EventTrigger>
-                                                    </Style.Triggers>
-                                                    <Setter Property="RenderTransform">
-                                                        <Setter.Value>
-                                                            <TranslateTransform />
-                                                        </Setter.Value>
-                                                    </Setter>
-                                                </Style>
-                                            </Border.Style>
-                                        </Border>
-                                    </DataTemplate>
-                                </ItemsControl.ItemTemplate>
-                            </ItemsControl>
-                        </StackPanel>
-                    </ScrollViewer>
-                </DockPanel>
+                    <TextBlock Text="{Binding Source={x:Static loc:Loc.I}, Path=[sidebar.hint]}"
+                               FontSize="11" TextWrapping="Wrap" LineHeight="17"
+                               Foreground="{StaticResource TextMutedBrush}" />
+                </StackPanel>
 
                 <StackPanel Grid.Row="3" Margin="16,0,16,16">
                     <Border Background="{StaticResource SurfaceBrush}"

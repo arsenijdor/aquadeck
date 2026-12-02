@@ -1,5 +1,6 @@
 using System.IO;
 using System.Windows;
+using System.Windows.Controls;
 using System.Windows.Input;
 using System.Windows.Media;
 using System.Windows.Threading;
@@ -136,6 +137,15 @@ public partial class App : Application
         if (creatorE2E >= 0 && creatorE2E + 1 < e.Args.Length)
         {
             await RunCreatorE2EAsync(e.Args[creatorE2E + 1]);
+            Shutdown(0);
+            return;
+        }
+
+        // Перевірка контекстного меню кадрів: --context-probe <файл звіту>
+        int contextIndex = Array.IndexOf(e.Args, "--context-probe");
+        if (contextIndex >= 0 && contextIndex + 1 < e.Args.Length)
+        {
+            await RunContextProbeAsync(e.Args[contextIndex + 1]);
             Shutdown(0);
             return;
         }
@@ -310,9 +320,6 @@ public partial class App : Application
                   && card.SendStatus != Loc.I["catalog.send.uploading"],
             60000);
         report.Add($"кнопка «надіслати»: {card.SendStatus} (помилка={card.SendFailed})");
-        report.Add(catalog.History.Count > 0
-            ? $"історія: {catalog.History.Count} записів, перший: {catalog.History[0].Title} — {catalog.History[0].Detail}"
-            : "історія: порожньо");
 
         report.Add($"підсумок: {(pass ? "PASS" : "FAIL")}");
         File.WriteAllLines(reportPath, report);
@@ -722,6 +729,114 @@ public partial class App : Application
         }
 
         File.WriteAllLines(reportPath, report);
+    }
+
+    /// <summary>
+    /// Перевіряє контекстне меню на мініатюрах кадрів: чи воно взагалі є, чи пункти
+    /// прив'язані до команд і чи ці команди справді працюють (пересування/копія/видалення).
+    /// </summary>
+    private static async Task RunContextProbeAsync(string reportPath)
+    {
+        var report = new List<string>();
+        var viewModel = new MainViewModel(DemoDevice()) { IsCreator = true };
+        viewModel.Creator.LoadDemo();
+
+        var view = new ShellView { DataContext = viewModel, Width = 1100, Height = 700 };
+        var window = new Window
+        {
+            WindowStyle = WindowStyle.None,
+            ShowInTaskbar = false,
+            ResizeMode = ResizeMode.NoResize,
+            WindowStartupLocation = WindowStartupLocation.Manual,
+            Left = -8000,
+            Top = 0,
+            Width = 1100,
+            Height = 700,
+            Content = view,
+        };
+
+        window.Show();
+        view.UpdateLayout();
+        await Task.Delay(300);
+
+        var list = FindDescendant<ItemsControl>(view, c => ReferenceEquals(c.ItemsSource, viewModel.Creator.Frames));
+        if (list is null)
+        {
+            report.Add("таймлайн не знайдено");
+            report.Add("ПІДСУМОК: FAIL");
+            File.WriteAllLines(reportPath, report);
+            return;
+        }
+
+        var presenter = list.ItemContainerGenerator.ContainerFromIndex(0) as ContentPresenter;
+        Border? thumb = presenter is null
+            ? null
+            : FindDescendant<Border>(presenter, b => b.ContextMenu is not null);
+
+        if (thumb?.ContextMenu is null)
+        {
+            report.Add("у мініатюри немає контекстного меню");
+            report.Add("ПІДСУМОК: FAIL");
+            File.WriteAllLines(reportPath, report);
+            return;
+        }
+
+        ContextMenu menu = thumb.ContextMenu;
+        menu.PlacementTarget = thumb;
+        menu.IsOpen = true;
+        menu.UpdateLayout();
+        await Task.Delay(250);
+
+        int bound = 0;
+        var headers = new List<string>();
+
+        foreach (object item in menu.Items)
+        {
+            if (item is not MenuItem menuItem) continue;
+            bool ok = menuItem.Command is not null && menuItem.Command.CanExecute(menuItem.CommandParameter);
+            if (ok) bound++;
+            headers.Add($"{menuItem.Header} [{(ok ? "ок" : "НЕ ПРИВ'ЯЗАНО")}]");
+        }
+
+        report.Add($"пунктів меню: {headers.Count}, прив'язано: {bound}");
+        report.Add("пункти: " + string.Join(", ", headers));
+
+        int framesBefore = viewModel.Creator.Frames.Count;
+        foreach (object item in menu.Items)
+        {
+            if (item is not MenuItem menuItem) continue;
+            string header = menuItem.Header?.ToString() ?? string.Empty;
+            if (!header.Contains("копія") && !header.Contains("copy")) continue;
+            menuItem.Command?.Execute(menuItem.CommandParameter);
+            break;
+        }
+
+        menu.IsOpen = false;
+        report.Add($"кадрів до/після «копія»: {framesBefore} → {viewModel.Creator.Frames.Count}");
+        report.Add(bound >= 5
+                   && headers.All(h => !h.Contains("НЕ ПРИВ'ЯЗАНО"))
+                   && viewModel.Creator.Frames.Count == framesBefore + 1
+            ? "ПІДСУМОК: PASS"
+            : "ПІДСУМОК: FAIL");
+
+        File.WriteAllLines(reportPath, report);
+        window.Close();
+    }
+
+    private static T? FindDescendant<T>(DependencyObject root, Func<T, bool>? predicate = null)
+        where T : DependencyObject
+    {
+        int count = VisualTreeHelper.GetChildrenCount(root);
+        for (int i = 0; i < count; i++)
+        {
+            DependencyObject child = VisualTreeHelper.GetChild(root, i);
+            if (child is T typed && (predicate is null || predicate(typed))) return typed;
+
+            T? deeper = FindDescendant(child, predicate);
+            if (deeper is not null) return deeper;
+        }
+
+        return null;
     }
 
     /// <summary>Запис про «плату» для макетів: вигадані IP, MAC і SSID.</summary>

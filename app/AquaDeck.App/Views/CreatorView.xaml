@@ -365,10 +365,32 @@
                                     Background="Transparent" BorderThickness="1"
                                     BorderBrush="{StaticResource BorderBrush}">
                                 <Border.InputBindings>
-                                    <MouseBinding MouseAction="LeftClick"
-                                                  Command="{Binding DataContext.SelectFrameCommand, RelativeSource={RelativeSource AncestorType=ItemsControl}}"
-                                                  CommandParameter="{Binding}" />
+                                    <MouseBinding MouseAction="LeftClick" Command="{Binding SelectCommand}" />
+                                    <MouseBinding MouseAction="RightClick" Command="{Binding SelectCommand}" />
                                 </Border.InputBindings>
+
+                                <Border.ContextMenu>
+                                    <ContextMenu Style="{StaticResource DarkContextMenu}"
+                                                 DataContext="{Binding PlacementTarget.DataContext, RelativeSource={RelativeSource Self}}">
+                                        <MenuItem Style="{StaticResource DarkMenuItem}"
+                                                  Header="{Binding Source={x:Static loc:Loc.I}, Path=[creator.frame.left.short]}"
+                                                  Command="{Binding MoveLeftCommand}" />
+                                        <MenuItem Style="{StaticResource DarkMenuItem}"
+                                                  Header="{Binding Source={x:Static loc:Loc.I}, Path=[creator.frame.right.short]}"
+                                                  Command="{Binding MoveRightCommand}" />
+                                        <Separator />
+                                        <MenuItem Style="{StaticResource DarkMenuItem}"
+                                                  Header="{Binding Source={x:Static loc:Loc.I}, Path=[creator.frame.copy]}"
+                                                  Command="{Binding DuplicateCommand}" />
+                                        <MenuItem Style="{StaticResource DarkMenuItem}"
+                                                  Header="{Binding Source={x:Static loc:Loc.I}, Path=[creator.frame.clear]}"
+                                                  Command="{Binding ClearCommand}" />
+                                        <Separator />
+                                        <MenuItem Style="{StaticResource DarkMenuItem}"
+                                                  Header="{Binding Source={x:Static loc:Loc.I}, Path=[creator.frame.delete]}"
+                                                  Command="{Binding DeleteCommand}" />
+                                    </ContextMenu>
+                                </Border.ContextMenu>
                                 <StackPanel>
                                     <Image Source="{Binding Bitmap}" Width="64" Height="32"
                                            RenderOptions.BitmapScalingMode="NearestNeighbor" />

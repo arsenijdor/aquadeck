@@ -20,7 +20,6 @@ public sealed class MainViewModel : INotifyPropertyChanged
     private const int CreatorSection = 1;
     private const int ConnectSection = 2;
 
-    private readonly UploadHistory _historyStore = new();
     private int _section = CatalogSection;
     private DeviceRecord? _device;
 
@@ -38,11 +37,6 @@ public sealed class MainViewModel : INotifyPropertyChanged
         // якщо плата вже прив'язана до цього ПК — показуємо це одразу.
         // demoDevice підставляє макет: у --shot не можна тягнути справжній IP і MAC.
         _device = demoDevice ?? new DeviceStore().Load();
-
-        foreach (HistoryEntry entry in _historyStore.Load())
-        {
-            History.Add(new HistoryItemViewModel(entry));
-        }
 
         Update = CreateUpdateViewModel();
 
@@ -106,8 +100,6 @@ public sealed class MainViewModel : INotifyPropertyChanged
 
     public ObservableCollection<AnimationCardViewModel> Animations { get; }
 
-    public ObservableCollection<HistoryItemViewModel> History { get; } = new();
-
     public ConnectViewModel Connect { get; }
 
     /// <summary>Креатор: полотно, кадри, збереження в каталог.</summary>
@@ -119,8 +111,6 @@ public sealed class MainViewModel : INotifyPropertyChanged
     public RelayCommand ShowConnectCommand { get; }
 
     public RelayCommand SendCommand { get; }
-
-    public bool HistoryEmpty => History.Count == 0;
 
     public string DeviceLabel => _device is { Ip.Length: > 0 }
         ? $"{_device.Ip} · {_device.Mac}"
@@ -249,28 +239,8 @@ public sealed class MainViewModel : INotifyPropertyChanged
 
     private void Record(AnimationCardViewModel card, bool ok, string message)
     {
+        // історію відправок прибрано з інтерфейсу: результат показуємо просто на картці
         card.SetSendStatus(message, !ok);
-
-        List<HistoryEntry> entries = _historyStore.Add(new HistoryEntry
-        {
-            WhenUtc = DateTime.UtcNow,
-            TitleKey = card.TitleKey,
-            Title = card.Title,
-            Ok = ok,
-            Detail = message,
-        });
-
-        // старі рядки не перезбираємо: новий в'їжджає згори й плавно проявляється,
-        // решта лишаються на місці (інакше список миготів би цілком).
-        // У файлі історія обрізається до 50 записів, тому зайві прибираємо й на екрані.
-        while (History.Count >= entries.Count)
-        {
-            History.RemoveAt(History.Count - 1);
-        }
-
-        History.Insert(0, new HistoryItemViewModel(entries[0]));
-
-        Raise(nameof(HistoryEmpty));
     }
 
     /// <summary>

@@ -1149,9 +1149,17 @@ public sealed class CreatorViewModel : INotifyPropertyChanged
     private void RebuildThumbs()
     {
         Frames.Clear();
+        var actions = new FrameActions(
+            SelectFrameThumb,
+            thumb => MoveFrameThumb(thumb, -1),
+            thumb => MoveFrameThumb(thumb, 1),
+            CopyFrameThumb,
+            ClearFrameThumb,
+            DeleteFrameThumb);
+
         for (int i = 0; i < _document.Count; i++)
         {
-            Frames.Add(new FrameThumbViewModel(_document.Frames[i], i + 1)
+            Frames.Add(new FrameThumbViewModel(_document.Frames[i], i + 1, actions)
             {
                 IsActive = i == _document.ActiveIndex,
             });
@@ -1160,6 +1168,47 @@ public sealed class CreatorViewModel : INotifyPropertyChanged
         Raise(nameof(FrameCount));
         Raise(nameof(CanvasFrame));
         Raise(nameof(OnionFrame));
+    }
+
+    // ---------- контекстне меню кадру ----------
+
+    private void SelectFrameThumb(FrameThumbViewModel thumb)
+    {
+        int index = Frames.IndexOf(thumb);
+        if (index >= 0) SelectFrame(index);
+    }
+
+    private void MoveFrameThumb(FrameThumbViewModel thumb, int delta)
+    {
+        int index = Frames.IndexOf(thumb);
+        if (index < 0) return;
+
+        SelectFrame(index);
+        MoveActive(delta);
+    }
+
+    private void CopyFrameThumb(FrameThumbViewModel thumb)
+    {
+        int index = Frames.IndexOf(thumb);
+        if (index < 0) return;
+        SelectFrame(index);
+        CopyFrame();
+    }
+
+    private void ClearFrameThumb(FrameThumbViewModel thumb)
+    {
+        int index = Frames.IndexOf(thumb);
+        if (index < 0) return;
+        SelectFrame(index);
+        ClearFrame();
+    }
+
+    private void DeleteFrameThumb(FrameThumbViewModel thumb)
+    {
+        int index = Frames.IndexOf(thumb);
+        if (index < 0) return;
+        SelectFrame(index);
+        DeleteFrame();
     }
 
     private void RefreshThumb(int index)
