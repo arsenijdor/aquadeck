@@ -1,0 +1,12 @@
+крок 1, плату знайдено: Found
+крок 2, скан: WifiChoice, мереж 3, обрано TestHome
+крок 3, пароль порожній -> CanConnect=False
+крок 3, пароль введено -> CanConnect=True
+крок 4, підключення: WifiDone, ip=192.168.1.57, key=3f79954f...
+device.json: mac=A0B1C2D3E4F5 ip=192.168.1.57 ssid=TestHome fw=2.2.3 keyLen=32
+самоперевірка на екрані: Плата захищена: надсилати може лише цей комп'ютер (ok=True)
+ключ на платі збігається зі збереженим
+лог прив'язки: 2026-12-02 11:38:53 ip=192.168.1.57 mac=A0B1C2D3E4F5 ssid=TestHome withKey=200 withoutKey=403 wrongKey=403 result=PASS
+крок 5, невірний пароль: WifiChoice, помилку показано=True, device.json створено=False
+підсумок основного сценарію: PASS
+підсумок сценарію з помилкою: PASS
