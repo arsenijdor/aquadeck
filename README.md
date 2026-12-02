@@ -1,5 +1,7 @@
 # AquaDeck (робоча назва)
 
+[![release](https://github.com/arsenijdor/aquadeck/actions/workflows/release.yml/badge.svg)](https://github.com/arsenijdor/aquadeck/actions/workflows/release.yml)
+
 ## Завантажити
 
 Готовий застосунок — у [Releases](https://github.com/arsenijdor/aquadeck/releases):
@@ -63,3 +65,8 @@ docs/  notes/  design/  tools/
 | arduino-cli | усередині Arduino IDE 2.x |
 | PowerShell 7.7.0 | `pwsh` з Microsoft Store; вбудований 5.1 теж підтримується |
 | ядро ESP8266 | 3.1.2, FQBN `esp8266:esp8266:d1_mini` |
+
+## Ліцензія
+
+MIT — див. [LICENSE](LICENSE). Беріть код, змінюйте, використовуйте у своїх проєктах;
+єдине прохання — зберегти згадку про автора.
