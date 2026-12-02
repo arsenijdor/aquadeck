@@ -11,7 +11,23 @@ public sealed class MonoCanvas
     public const int Stride = Width / 8;
     public const int ByteSize = Stride * Height;
 
-    private readonly byte[] _pixels = new byte[ByteSize];
+    private readonly byte[] _pixels;
+
+    public MonoCanvas() => _pixels = new byte[ByteSize];
+
+    /// <summary>
+    /// Полотно поверх готового кадру (без копіювання) — креатор малює прямо в кадр
+    /// і не платить за 1 КБ на кожен мазок.
+    /// </summary>
+    public MonoCanvas(byte[] pixels)
+    {
+        if (pixels.Length != ByteSize)
+            throw new ArgumentException($"очікується {ByteSize} байт, отримано {pixels.Length}", nameof(pixels));
+        _pixels = pixels;
+    }
+
+    public static MonoCanvas Wrap(byte[] pixels) => new(pixels);
+
 
     public void Clear() => Array.Clear(_pixels);
 

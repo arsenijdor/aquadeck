@@ -5,8 +5,10 @@ using AquaDeck.App.Infrastructure;
 using AquaDeck.App.Localization;
 using AquaDeck.App.Update;
 using AquaDeck.Core.Aqa;
+using AquaDeck.Core.Catalog;
 using AquaDeck.Core.Demo;
 using AquaDeck.Core.Devices;
+using AquaDeck.Core.Models;
 using AquaDeck.Core.Net;
 
 namespace AquaDeck.App.ViewModels;
@@ -26,6 +28,12 @@ public sealed class MainViewModel : INotifyPropertyChanged
     {
         Animations = new ObservableCollection<AnimationCardViewModel>(
             DemoLibrary.CreateAll().Select(animation => new AnimationCardViewModel(animation, SelectCard)));
+
+        // анімації, які користувач зберіг креатором — додаємо в каталог одразу після демо
+        LoadSavedAnimations();
+
+        Creator = new CreatorViewModel();
+        Creator.Saved += item => Animations.Insert(0, CreateSavedCard(item));
 
         // якщо плата вже прив'язана до цього ПК — показуємо це одразу.
         // demoDevice підставляє макет: у --shot не можна тягнути справжній IP і MAC.
@@ -101,6 +109,9 @@ public sealed class MainViewModel : INotifyPropertyChanged
     public ObservableCollection<HistoryItemViewModel> History { get; } = new();
 
     public ConnectViewModel Connect { get; }
+
+    /// <summary>Креатор: полотно, кадри, збереження в каталог.</summary>
+    public CreatorViewModel Creator { get; }
 
     /// <summary>Кнопка «перевірити / оновити» в сайдбарі.</summary>
     public UpdateViewModel Update { get; }
@@ -283,11 +294,36 @@ public sealed class MainViewModel : INotifyPropertyChanged
     {
         if (_section != section)
         {
+            if (_section == CreatorSection) Creator.Leave();
             _section = section;
             Raise(nameof(IsCatalog));
             Raise(nameof(IsCreator));
             Raise(nameof(IsConnect));
         }
+    }
+
+    /// <summary>Свої анімації з диска — як звичайні картки каталогу.</summary>
+    private void LoadSavedAnimations()
+    {
+        foreach (CatalogItem item in new CatalogStore().Load())
+        {
+            Animations.Add(CreateSavedCard(item));
+        }
+    }
+
+    private AnimationCardViewModel CreateSavedCard(CatalogItem item)
+    {
+        var animation = new AnimationInfo
+        {
+            Id = item.Entry.File,
+            TitleKey = "anim.user",
+            Title = item.Entry.Title,
+            Author = "you",
+            Frames = item.Frames,
+            DurationsMs = Enumerable.Repeat(item.Entry.FrameMs, item.Frames.Count).ToArray(),
+        };
+
+        return new AnimationCardViewModel(animation, SelectCard);
     }
 
     private void RefreshDevice()

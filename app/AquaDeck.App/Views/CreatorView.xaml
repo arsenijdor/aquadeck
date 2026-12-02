@@ -1,0 +1,292 @@
+<UserControl x:Class="AquaDeck.App.Views.CreatorView"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:loc="clr-namespace:AquaDeck.App.Localization"
+             xmlns:controls="clr-namespace:AquaDeck.App.Controls"
+             FontFamily="{StaticResource UiFont}"
+             Background="{StaticResource BgBrush}">
+
+    <UserControl.Resources>
+        <BooleanToVisibilityConverter x:Key="BoolToVis" />
+
+        <Style x:Key="NameBox" TargetType="TextBox">
+            <Setter Property="Background" Value="{StaticResource SurfaceBrush}" />
+            <Setter Property="Foreground" Value="{StaticResource TextBrush}" />
+            <Setter Property="BorderBrush" Value="{StaticResource BorderBrush}" />
+            <Setter Property="BorderThickness" Value="1" />
+            <Setter Property="Padding" Value="8,5" />
+            <Setter Property="FontSize" Value="12" />
+            <Setter Property="CaretBrush" Value="{StaticResource TextBrush}" />
+            <Setter Property="FontFamily" Value="{StaticResource UiFont}" />
+            <Setter Property="Width" Value="168" />
+            <Setter Property="VerticalContentAlignment" Value="Center" />
+        </Style>
+
+        <Style x:Key="SectionTitle" TargetType="TextBlock">
+            <Setter Property="FontSize" Value="10" />
+            <Setter Property="FontWeight" Value="SemiBold" />
+            <Setter Property="Margin" Value="2,0,0,7" />
+            <Setter Property="Foreground" Value="{StaticResource TextMutedBrush}" />
+        </Style>
+    </UserControl.Resources>
+
+    <Grid Margin="26,22,26,14">
+        <Grid.RowDefinitions>
+            <RowDefinition Height="Auto" />
+            <RowDefinition Height="Auto" />
+            <RowDefinition Height="*" />
+            <RowDefinition Height="Auto" />
+        </Grid.RowDefinitions>
+
+        <!-- заголовок -->
+        <StackPanel Grid.Row="0">
+            <TextBlock Text="{Binding Source={x:Static loc:Loc.I}, Path=[creator.title]}"
+                       FontSize="22" FontWeight="SemiBold"
+                       Foreground="{StaticResource TextBrush}" />
+            <TextBlock Text="{Binding Source={x:Static loc:Loc.I}, Path=[creator.hint]}"
+                       FontSize="12" Margin="0,7,0,0" TextWrapping="Wrap"
+                       Foreground="{StaticResource TextMutedBrush}" />
+        </StackPanel>
+
+        <!-- панель інструментів -->
+        <Grid Grid.Row="1" Margin="0,16,0,0">
+            <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="Auto" />
+                <ColumnDefinition Width="*" />
+                <ColumnDefinition Width="Auto" />
+            </Grid.ColumnDefinitions>
+
+            <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                <Button Style="{StaticResource GhostButton}" Padding="9,5"
+                        Content="↶" ToolTip="{Binding Source={x:Static loc:Loc.I}, Path=[creator.undo]}"
+                        Command="{Binding UndoCommand}" />
+                <Button Style="{StaticResource GhostButton}" Padding="9,5" Margin="6,0,0,0"
+                        Content="↷" ToolTip="{Binding Source={x:Static loc:Loc.I}, Path=[creator.redo]}"
+                        Command="{Binding RedoCommand}" />
+
+                <Border Width="1" Background="{StaticResource BorderBrush}" Margin="12,2" />
+
+                <ToggleButton Style="{StaticResource ChipToggle}"
+                              Content="{Binding Source={x:Static loc:Loc.I}, Path=[creator.grid]}"
+                              IsChecked="{Binding ShowGrid}" />
+                <ToggleButton Style="{StaticResource ChipToggle}" Margin="6,0,0,0"
+                              Content="{Binding Source={x:Static loc:Loc.I}, Path=[creator.onion]}"
+                              IsChecked="{Binding ShowOnion}" />
+
+                <Border Width="1" Background="{StaticResource BorderBrush}" Margin="12,2" />
+
+                <Button Style="{StaticResource GhostButton}" Padding="9,5"
+                        Content="−" Command="{Binding ZoomOutCommand}" />
+                <TextBlock Text="{Binding Zoom, StringFormat={}{0}x}" FontSize="11" Margin="8,0"
+                           VerticalAlignment="Center" Foreground="{StaticResource TextMutedBrush}" />
+                <Button Style="{StaticResource GhostButton}" Padding="9,5"
+                        Content="+" Command="{Binding ZoomInCommand}" />
+
+                <Button Style="{StaticResource PrimaryButton}" Margin="14,0,0,0" Padding="14,6"
+                        Content="{Binding PlayLabel}" Command="{Binding PlayCommand}" />
+            </StackPanel>
+
+            <StackPanel Grid.Column="2" Orientation="Horizontal" VerticalAlignment="Center">
+                <TextBox Style="{StaticResource NameBox}"
+                         Text="{Binding Name, UpdateSourceTrigger=PropertyChanged}"
+                         ToolTip="{Binding Source={x:Static loc:Loc.I}, Path=[creator.name]}" />
+                <Button Style="{StaticResource GhostButton}" Margin="8,0,0,0" Padding="12,6"
+                        Content="{Binding Source={x:Static loc:Loc.I}, Path=[creator.save]}"
+                        Command="{Binding SaveCommand}" />
+                <Button Style="{StaticResource PrimaryButton}" Margin="8,0,0,0" Padding="12,6"
+                        Content="{Binding Source={x:Static loc:Loc.I}, Path=[creator.send]}"
+                        Command="{Binding SendCommand}" />
+            </StackPanel>
+        </Grid>
+
+        <!-- полотно + права панель -->
+        <Grid Grid.Row="2" Margin="0,16,0,0">
+            <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="*" />
+                <ColumnDefinition Width="240" />
+            </Grid.ColumnDefinitions>
+
+            <Border Background="Black" BorderBrush="{StaticResource BorderBrush}" BorderThickness="1"
+                    CornerRadius="8" Padding="14">
+                <ScrollViewer HorizontalScrollBarVisibility="Auto" VerticalScrollBarVisibility="Auto">
+                    <controls:PixelCanvas x:Name="Board"
+                                          Frame="{Binding CanvasFrame}"
+                                          Onion="{Binding OnionFrame}"
+                                          Revision="{Binding Revision}"
+                                          Zoom="{Binding Zoom}"
+                                          ShowGrid="{Binding ShowGrid}"
+                                          HorizontalAlignment="Center"
+                                          VerticalAlignment="Center" />
+                </ScrollViewer>
+            </Border>
+
+            <ScrollViewer Grid.Column="1" Margin="16,0,0,0" VerticalScrollBarVisibility="Auto">
+                <StackPanel>
+                    <!-- інструменти -->
+                    <TextBlock Style="{StaticResource SectionTitle}"
+                               Text="{Binding Source={x:Static loc:Loc.I}, Path=[creator.tools]}" />
+                    <WrapPanel>
+                        <RadioButton Style="{StaticResource LangChip}" GroupName="tool" Margin="0,0,6,6"
+                                     Content="{Binding Source={x:Static loc:Loc.I}, Path=[creator.tool.pencil]}"
+                                     IsChecked="{Binding IsPencil}" />
+                        <RadioButton Style="{StaticResource LangChip}" GroupName="tool" Margin="0,0,6,6"
+                                     Content="{Binding Source={x:Static loc:Loc.I}, Path=[creator.tool.eraser]}"
+                                     IsChecked="{Binding IsEraser}" />
+                        <RadioButton Style="{StaticResource LangChip}" GroupName="tool" Margin="0,0,6,6"
+                                     Content="{Binding Source={x:Static loc:Loc.I}, Path=[creator.tool.line]}"
+                                     IsChecked="{Binding IsLine}" />
+                        <RadioButton Style="{StaticResource LangChip}" GroupName="tool" Margin="0,0,6,6"
+                                     Content="{Binding Source={x:Static loc:Loc.I}, Path=[creator.tool.rect]}"
+                                     IsChecked="{Binding IsRect}" />
+                        <RadioButton Style="{StaticResource LangChip}" GroupName="tool" Margin="0,0,6,6"
+                                     Content="{Binding Source={x:Static loc:Loc.I}, Path=[creator.tool.oval]}"
+                                     IsChecked="{Binding IsOval}" />
+                        <RadioButton Style="{StaticResource LangChip}" GroupName="tool" Margin="0,0,6,6"
+                                     Content="{Binding Source={x:Static loc:Loc.I}, Path=[creator.tool.fill]}"
+                                     IsChecked="{Binding IsFill}" />
+                        <RadioButton Style="{StaticResource LangChip}" GroupName="tool" Margin="0,0,6,6"
+                                     Content="{Binding Source={x:Static loc:Loc.I}, Path=[creator.tool.text]}"
+                                     IsChecked="{Binding IsText}" />
+                    </WrapPanel>
+
+                    <TextBlock FontSize="10" Margin="2,2,2,0" TextWrapping="Wrap"
+                               Text="{Binding ToolHint}"
+                               Foreground="{StaticResource TextMutedBrush}">
+                        <TextBlock.Style>
+                            <Style TargetType="TextBlock">
+                                <Style.Triggers>
+                                    <DataTrigger Binding="{Binding ToolHint}" Value="">
+                                        <Setter Property="Visibility" Value="Collapsed" />
+                                    </DataTrigger>
+                                </Style.Triggers>
+                            </Style>
+                        </TextBlock.Style>
+                    </TextBlock>
+
+                    <TextBlock Style="{StaticResource SectionTitle}" Margin="2,14,0,7"
+                               Text="{Binding Source={x:Static loc:Loc.I}, Path=[creator.size]}" />
+                    <StackPanel Orientation="Horizontal">
+                        <RadioButton Style="{StaticResource LangChip}" GroupName="size" Content="1"
+                                     IsChecked="{Binding IsSize1}" />
+                        <RadioButton Style="{StaticResource LangChip}" GroupName="size" Content="2" Margin="6,0,0,0"
+                                     IsChecked="{Binding IsSize2}" />
+                        <RadioButton Style="{StaticResource LangChip}" GroupName="size" Content="3" Margin="6,0,0,0"
+                                     IsChecked="{Binding IsSize3}" />
+                        <RadioButton Style="{StaticResource LangChip}" GroupName="size" Content="4" Margin="6,0,0,0"
+                                     IsChecked="{Binding IsSize4}" />
+                    </StackPanel>
+
+                    <ToggleButton Style="{StaticResource ChipToggle}" Margin="0,10,0,0"
+                                  HorizontalAlignment="Left"
+                                  Content="{Binding Source={x:Static loc:Loc.I}, Path=[creator.dither]}"
+                                  IsChecked="{Binding Dither}" />
+
+                    <Border Height="1" Background="{StaticResource BorderBrush}" Margin="0,16,0,14" />
+
+                    <!-- кадри -->
+                    <DockPanel>
+                        <TextBlock DockPanel.Dock="Left" Style="{StaticResource SectionTitle}"
+                                   Text="{Binding Source={x:Static loc:Loc.I}, Path=[creator.frames]}" />
+                        <TextBlock Text="{Binding FrameCount}" FontSize="10" HorizontalAlignment="Right"
+                                   Foreground="{StaticResource TextMutedBrush}" />
+                    </DockPanel>
+
+                    <WrapPanel>
+                        <Button Style="{StaticResource GhostButton}" Padding="10,5" Margin="0,0,6,6"
+                                Content="{Binding Source={x:Static loc:Loc.I}, Path=[creator.frame.add]}"
+                                Command="{Binding AddFrameCommand}" />
+                        <Button Style="{StaticResource GhostButton}" Padding="10,5" Margin="0,0,6,6"
+                                Content="{Binding Source={x:Static loc:Loc.I}, Path=[creator.frame.copy]}"
+                                Command="{Binding CopyFrameCommand}" />
+                        <Button Style="{StaticResource GhostButton}" Padding="10,5" Margin="0,0,6,6"
+                                Content="{Binding Source={x:Static loc:Loc.I}, Path=[creator.frame.clear]}"
+                                Command="{Binding ClearFrameCommand}" />
+                        <Button Style="{StaticResource GhostButton}" Padding="10,5" Margin="0,0,6,6"
+                                Content="{Binding Source={x:Static loc:Loc.I}, Path=[creator.frame.delete]}"
+                                Command="{Binding DeleteFrameCommand}" />
+                    </WrapPanel>
+
+                    <StackPanel Orientation="Horizontal" Margin="0,2,0,6">
+                        <Button Style="{StaticResource GhostButton}" Padding="9,3" Content="‹"
+                                Command="{Binding MoveLeftCommand}"
+                                ToolTip="{Binding Source={x:Static loc:Loc.I}, Path=[creator.frame.left]}" />
+                        <Button Style="{StaticResource GhostButton}" Padding="9,3" Margin="6,0,0,0" Content="›"
+                                Command="{Binding MoveRightCommand}"
+                                ToolTip="{Binding Source={x:Static loc:Loc.I}, Path=[creator.frame.right]}" />
+                    </StackPanel>
+
+                    <Border Height="1" Background="{StaticResource BorderBrush}" Margin="0,10,0,14" />
+
+                    <!-- швидкість -->
+                    <TextBlock Style="{StaticResource SectionTitle}"
+                               Text="{Binding Source={x:Static loc:Loc.I}, Path=[creator.speed]}" />
+                    <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                        <Button Style="{StaticResource GhostButton}" Padding="9,5" Content="−"
+                                Command="{Binding SlowerCommand}" />
+                        <TextBlock Text="{Binding SpeedLabel}" FontSize="12" Margin="10,0"
+                                   VerticalAlignment="Center" Foreground="{StaticResource TextBrush}" />
+                        <Button Style="{StaticResource GhostButton}" Padding="9,5" Content="+"
+                                Command="{Binding FasterCommand}" />
+                    </StackPanel>
+
+                    <TextBlock Text="{Binding StatusText}" FontSize="11" Margin="2,14,2,0" TextWrapping="Wrap"
+                               Visibility="{Binding HasStatus, Converter={StaticResource BoolToVis}}">
+                        <TextBlock.Style>
+                            <Style TargetType="TextBlock">
+                                <Setter Property="Foreground" Value="{StaticResource TextMutedBrush}" />
+                                <Style.Triggers>
+                                    <DataTrigger Binding="{Binding StatusFailed}" Value="True">
+                                        <Setter Property="Foreground" Value="{StaticResource DangerBrush}" />
+                                    </DataTrigger>
+                                </Style.Triggers>
+                            </Style>
+                        </TextBlock.Style>
+                    </TextBlock>
+                </StackPanel>
+            </ScrollViewer>
+        </Grid>
+
+        <!-- таймлайн -->
+        <Border Grid.Row="3" Margin="0,14,0,0" Padding="0,10,0,0"
+                BorderBrush="{StaticResource BorderBrush}" BorderThickness="0,1,0,0">
+            <ScrollViewer HorizontalScrollBarVisibility="Auto" VerticalScrollBarVisibility="Disabled">
+                <ItemsControl ItemsSource="{Binding Frames}">
+                    <ItemsControl.ItemsPanel>
+                        <ItemsPanelTemplate>
+                            <StackPanel Orientation="Horizontal" />
+                        </ItemsPanelTemplate>
+                    </ItemsControl.ItemsPanel>
+                    <ItemsControl.ItemTemplate>
+                        <DataTemplate>
+                            <Border Margin="0,0,6,0" Padding="3" CornerRadius="5" Cursor="Hand"
+                                    Background="Transparent" BorderThickness="1"
+                                    BorderBrush="{StaticResource BorderBrush}">
+                                <Border.InputBindings>
+                                    <MouseBinding MouseAction="LeftClick"
+                                                  Command="{Binding DataContext.SelectFrameCommand, RelativeSource={RelativeSource AncestorType=ItemsControl}}"
+                                                  CommandParameter="{Binding}" />
+                                </Border.InputBindings>
+                                <StackPanel>
+                                    <Image Source="{Binding Bitmap}" Width="64" Height="32"
+                                           RenderOptions.BitmapScalingMode="NearestNeighbor" />
+                                    <TextBlock Text="{Binding Number}" FontSize="9" Margin="0,3,0,0"
+                                               HorizontalAlignment="Center"
+                                               Foreground="{StaticResource TextMutedBrush}" />
+                                </StackPanel>
+                                <Border.Style>
+                                    <Style TargetType="Border">
+                                        <Style.Triggers>
+                                            <DataTrigger Binding="{Binding IsActive}" Value="True">
+                                                <Setter Property="BorderBrush" Value="{StaticResource TextBrush}" />
+                                            </DataTrigger>
+                                        </Style.Triggers>
+                                    </Style>
+                                </Border.Style>
+                            </Border>
+                        </DataTemplate>
+                    </ItemsControl.ItemTemplate>
+                </ItemsControl>
+            </ScrollViewer>
+        </Border>
+    </Grid>
+</UserControl>

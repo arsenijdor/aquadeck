@@ -9,7 +9,11 @@ using AquaDeck.App.Update;
 using AquaDeck.App.ViewModels;
 using AquaDeck.App.Rendering;
 using AquaDeck.App.Views;
+using AquaDeck.Core.Aqa;
+using AquaDeck.Core.Catalog;
+using AquaDeck.Core.Creator;
 using AquaDeck.Core.Devices;
+using AquaDeck.Core.Drawing;
 using AquaDeck.Core.Flashing;
 using AquaDeck.Core.Net;
 using Velopack;
@@ -114,6 +118,24 @@ public partial class App : Application
         if (updateApplyIndex >= 0 && updateApplyIndex + 1 < e.Args.Length)
         {
             await RunUpdateApplyAsync(e.Args[updateApplyIndex + 1]);
+            return;
+        }
+
+        // Перевірка креатора без вікна: --creator-test <файл звіту>
+        int creatorIndex = Array.IndexOf(e.Args, "--creator-test");
+        if (creatorIndex >= 0 && creatorIndex + 1 < e.Args.Length)
+        {
+            RunCreatorTest(e.Args[creatorIndex + 1]);
+            Shutdown(0);
+            return;
+        }
+
+        // Наскрізна перевірка креатора: малюнок → каталог → плата: --creator-e2e <файл звіту>
+        int creatorE2E = Array.IndexOf(e.Args, "--creator-e2e");
+        if (creatorE2E >= 0 && creatorE2E + 1 < e.Args.Length)
+        {
+            await RunCreatorE2EAsync(e.Args[creatorE2E + 1]);
+            Shutdown(0);
             return;
         }
 
@@ -504,6 +526,148 @@ public partial class App : Application
         updater.ApplyAndRestart(update);
     }
 
+    /// <summary>
+    /// Перевірка креатора без вікна: малюємо, додаємо кадри, кодуємо AQD1, розбираємо назад,
+    /// зберігаємо в каталог і читаємо його звідти. Кінець звіту — PASS/FAIL.
+    /// </summary>
+    private static void RunCreatorTest(string reportPath)
+    {
+        var report = new List<string>();
+        var document = new CreatorDocument { FrameMs = 40 };
+
+        PixelOps.Line(document.Active, 0, 0, 127, 63, 1, false);
+        TextFont.Draw(MonoCanvas.Wrap(document.Active), "AQ1", 4, 4);
+        PixelOps.Ellipse(document.Active, 40, 20, 80, 50, 1, false);
+        PixelOps.FloodFill(document.Active, 60, 35, false);
+        report.Add($"кадр 1: зафарбовано {CountPixels(document.Active)} пікселів");
+
+        document.Copy();
+        PixelOps.Stamp(document.Active, 64, 32, 4, false);
+        document.Add();
+        PixelOps.Rectangle(document.Active, 10, 10, 100, 50, 2, false);
+        document.Select(0);
+        report.Add($"кадрів: {document.Count}, активний: {document.ActiveIndex + 1}");
+
+        // undo: знімок → зіпсували → відновили
+        CreatorDocument.Snapshot snapshot = document.Capture();
+        int before = CountPixels(document.Active);
+        document.ClearActive();
+        document.Restore(snapshot);
+        bool undoOk = CountPixels(document.Active) == before;
+        report.Add($"undo: {before} → 0 → {CountPixels(document.Active)} ({(undoOk ? "ок" : "зламано")})");
+
+        byte[] blob = document.ToBlob();
+        DecodedAnimation decoded = AnimationBlob.Decode(blob);
+        bool framesMatch = decoded.Frames.Count == document.Count;
+        bool pixelsMatch = framesMatch;
+        for (int i = 0; i < decoded.Frames.Count && pixelsMatch; i++)
+        {
+            pixelsMatch = decoded.Frames[i].AsSpan().SequenceEqual(document.Frames[i]);
+        }
+
+        report.Add($"блоб: {blob.Length} байт, кадрів {decoded.Frames.Count}, " +
+                   $"{decoded.Width}x{decoded.Height}, {decoded.DurationMs} мс");
+        report.Add($"кадри після RLE збігаються: {(pixelsMatch ? "так" : "НІ")}");
+
+        // порожній кадр: 12 байт заголовка + 2 довжини + 8 RLE-пар = 30; більше — щось не так
+        byte[] blank = AnimationBlob.Encode(new[] { new byte[MonoCanvas.ByteSize] }, 128, 64, 33);
+        report.Add($"порожній кадр: блоб {blank.Length} байт (очікується 30)");
+
+        // каталог: зберегти й прочитати назад
+        string dir = Path.Combine(Path.GetTempPath(), "aquadeck-catalog-test");
+        if (Directory.Exists(dir)) Directory.Delete(dir, true);
+
+        var store = new CatalogStore(dir);
+        CatalogEntry entry = store.Save("Тест креатора", blob, document.Count, document.FrameMs);
+        IReadOnlyList<CatalogItem> loaded = store.Load();
+        bool catalogOk = loaded.Count == 1
+                         && loaded[0].Entry.Title == "Тест креатора"
+                         && loaded[0].Frames.Count == document.Count
+                         && File.Exists(Path.Combine(dir, entry.File));
+        report.Add($"каталог: файл {entry.File}, записів {loaded.Count}, " +
+                   $"кадрів {loaded.FirstOrDefault()?.Frames.Count ?? 0} ({(catalogOk ? "ок" : "зламано")})");
+
+        bool pass = pixelsMatch && undoOk && catalogOk && blank.Length == 30
+                    && document.Count == 3;
+
+        // текст: латиниця, цифри, знаки — те, що користувач набирає з клавіатури
+        var textFrame = new byte[MonoCanvas.ByteSize];
+        TextFont.Draw(MonoCanvas.Wrap(textFrame), "Hello, 42!", 2, 2);
+        int textPixels = CountPixels(textFrame);
+        report.Add($"текст «Hello, 42!»: {textPixels} пікселів, ширина {TextFont.Measure("Hello, 42!")} px");
+        pass &= textPixels is > 40 and < 400;
+
+        // перестановка кадрів: перший із пікселем зсуваємо в кінець
+        var order = new CreatorDocument();
+        order.Add();
+        order.Add();
+        PixelOps.Stamp(order.Frames[0], 5, 5, 1, false);
+        order.Move(0, 2);
+        bool moved = order.ActiveIndex == 2;
+        bool markMoved = CountPixels(order.Frames[2]) == 1 && CountPixels(order.Frames[0]) == 0;
+        report.Add($"перестановка кадрів: активний {order.ActiveIndex + 1}/{order.Count}, " +
+                   $"мітка переїхала: {(markMoved ? "так" : "НІ")}");
+        pass &= moved && markMoved;
+
+        report.Add(pass ? "ПІДСУМОК: PASS" : "ПІДСУМОК: FAIL");
+        File.WriteAllLines(reportPath, report);
+    }
+
+    private static int CountPixels(byte[] frame)
+    {
+        int count = 0;
+        foreach (byte value in frame) count += System.Numerics.BitOperations.PopCount(value);
+        return count;
+    }
+
+    /// <summary>
+    /// Наскрізний прогін: малюємо в моделі креатора, зберігаємо в тимчасовий каталог,
+    /// відправляємо на плату й читаємо /api/info. Перевіряє саме той код, що й кнопки.
+    /// </summary>
+    private static async Task RunCreatorE2EAsync(string reportPath)
+    {
+        var report = new List<string>();
+        string dir = Path.Combine(Path.GetTempPath(), "aquadeck-creator-e2e");
+        if (Directory.Exists(dir)) Directory.Delete(dir, true);
+
+        var viewModel = new CreatorViewModel(new CatalogStore(dir))
+        {
+            Name = "Креатор E2E",
+            Fps = 30,
+        };
+
+        // малюємо дві різні «картинки»: рамка + текст, потім копія зі зсунутою точкою
+        TextFont.Draw(MonoCanvas.Wrap(viewModel.CanvasFrame), "AQ", 8, 8);
+        PixelOps.Rectangle(viewModel.CanvasFrame, 2, 2, 125, 61, 1, false);
+        viewModel.AddFrame();
+        viewModel.CopyFrame();
+        PixelOps.Stamp(viewModel.CanvasFrame, 64, 32, 3, false);
+        report.Add($"кадрів у моделі: {viewModel.FrameCount}");
+
+        await viewModel.SaveAsync();
+        report.Add($"збереження: {viewModel.StatusText}");
+        report.Add($"у каталозі файлів: {Directory.GetFiles(dir, "*.aqa").Length}");
+
+        await viewModel.SendAsync();
+        report.Add($"відправлення: {viewModel.StatusText}");
+
+        DeviceRecord? device = new DeviceStore().Load();
+        if (device is not null)
+        {
+            using var http = new DeviceHttp(TimeSpan.FromSeconds(20));
+            (int status, string body) = await http.GetInfoAsync(device.Ip, device.Key);
+            report.Add($"/api/info: {status} {body}");
+            report.Add(status == 200 && body.Contains("playing=frames") ? "ПІДСУМОК: PASS" : "ПІДСУМОК: FAIL");
+        }
+        else
+        {
+            report.Add("device.json немає — плату не перевірити");
+            report.Add("ПІДСУМОК: FAIL");
+        }
+
+        File.WriteAllLines(reportPath, report);
+    }
+
     /// <summary>Запис про «плату» для макетів: вигадані IP, MAC і SSID.</summary>
     private static DeviceRecord DemoDevice() => new()
     {
@@ -683,6 +847,7 @@ public partial class App : Application
 
                 case "creator":
                     viewModel.IsCreator = true;
+                    viewModel.Creator.LoadDemo();
                     break;
             }
         }

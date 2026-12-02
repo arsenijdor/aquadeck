@@ -62,7 +62,7 @@ public sealed class AnimationCardViewModel : INotifyPropertyChanged, IDisposable
 
     public AnimationInfo Animation => _animation;
 
-    public string Title => Loc.I[_animation.TitleKey];
+    public string Title => _animation.Title ?? Loc.I[_animation.TitleKey];
 
     /// <summary>Картка розкрита (більша й з кнопкою відправлення).</summary>
     public bool IsSelected

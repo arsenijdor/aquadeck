@@ -1,0 +1,229 @@
+using System.Windows;
+using System.Windows.Input;
+using System.Windows.Media;
+using System.Windows.Media.Imaging;
+using AquaDeck.Core.Drawing;
+
+namespace AquaDeck.App.Controls;
+
+/// <summary>
+/// Полотно креатора: кадр плати (1 біт, XBM) збільшений цілим числом, з сіткою й
+/// «цибулинним» шаром попереднього кадру. Миша віддається в піксельних координатах —
+/// усе інше рахує модель.
+/// </summary>
+public sealed class PixelCanvas : FrameworkElement
+{
+    public static readonly DependencyProperty FrameProperty = DependencyProperty.Register(
+        nameof(Frame), typeof(byte[]), typeof(PixelCanvas),
+        new FrameworkPropertyMetadata(null, FrameworkPropertyMetadataOptions.AffectsRender, OnImageChanged));
+
+    public static readonly DependencyProperty OnionProperty = DependencyProperty.Register(
+        nameof(Onion), typeof(byte[]), typeof(PixelCanvas),
+        new FrameworkPropertyMetadata(null, FrameworkPropertyMetadataOptions.AffectsRender, OnImageChanged));
+
+    /// <summary>Лічильник правок: масив кадру той самий об'єкт, тому одного Frame мало.</summary>
+    public static readonly DependencyProperty RevisionProperty = DependencyProperty.Register(
+        nameof(Revision), typeof(int), typeof(PixelCanvas),
+        new FrameworkPropertyMetadata(0, FrameworkPropertyMetadataOptions.AffectsRender, OnImageChanged));
+
+    public static readonly DependencyProperty ZoomProperty = DependencyProperty.Register(
+        nameof(Zoom), typeof(int), typeof(PixelCanvas),
+        new FrameworkPropertyMetadata(4, FrameworkPropertyMetadataOptions.AffectsMeasure | FrameworkPropertyMetadataOptions.AffectsRender));
+
+    public static readonly DependencyProperty ShowGridProperty = DependencyProperty.Register(
+        nameof(ShowGrid), typeof(bool), typeof(PixelCanvas),
+        new FrameworkPropertyMetadata(true, FrameworkPropertyMetadataOptions.AffectsRender));
+
+    private readonly WriteableBitmap _bitmap = new(
+        MonoCanvas.Width, MonoCanvas.Height, 96, 96, PixelFormats.Bgra32, null);
+
+    private readonly WriteableBitmap _onion = new(
+        MonoCanvas.Width, MonoCanvas.Height, 96, 96, PixelFormats.Bgra32, null);
+
+    private readonly byte[] _scratch = new byte[MonoCanvas.Width * MonoCanvas.Height * 4];
+    private bool _pressed;
+
+    public PixelCanvas()
+    {
+        Cursor = Cursors.Pen;
+        RenderOptions.SetBitmapScalingMode(this, BitmapScalingMode.NearestNeighbor);
+        Focusable = true;
+        FocusVisualStyle = null;
+    }
+
+    public byte[]? Frame
+    {
+        get => (byte[]?)GetValue(FrameProperty);
+        set => SetValue(FrameProperty, value);
+    }
+
+    public byte[]? Onion
+    {
+        get => (byte[]?)GetValue(OnionProperty);
+        set => SetValue(OnionProperty, value);
+    }
+
+    public int Revision
+    {
+        get => (int)GetValue(RevisionProperty);
+        set => SetValue(RevisionProperty, value);
+    }
+
+    public int Zoom
+    {
+        get => (int)GetValue(ZoomProperty);
+        set => SetValue(ZoomProperty, value);
+    }
+
+    public bool ShowGrid
+    {
+        get => (bool)GetValue(ShowGridProperty);
+        set => SetValue(ShowGridProperty, value);
+    }
+
+    public event Action<int, int, MouseButton>? PixelPressed;
+    public event Action<int, int>? PixelMoved;
+    public event Action<int, int>? PixelReleased;
+
+    protected override Size MeasureOverride(Size availableSize) =>
+        new(MonoCanvas.Width * (double)Zoom, MonoCanvas.Height * (double)Zoom);
+
+    protected override void OnRender(DrawingContext context)
+    {
+        double zoom = Zoom;
+        var area = new Rect(0, 0, MonoCanvas.Width * zoom, MonoCanvas.Height * zoom);
+
+        // полотно: завжди чорне, навіть поки кадр не прив'язаний
+        context.DrawRectangle(Brushes.Black, null, area);
+
+        byte[]? onion = Onion;
+        if (onion is not null)
+        {
+            Paint(_onion, onion, 0x40);
+            context.DrawImage(_onion, area);
+        }
+
+        byte[]? frame = Frame;
+        if (frame is not null)
+        {
+            Paint(_bitmap, frame, 0xFF);
+            context.DrawImage(_bitmap, area);
+        }
+
+        if (!ShowGrid) return;
+
+        // сітка по 8 пікселях завжди, по одному — лише на великому зумі
+        var blockPen = new Pen(new SolidColorBrush(Color.FromArgb(0x26, 0xFF, 0xFF, 0xFF)), 1);
+        var pixelPen = new Pen(new SolidColorBrush(Color.FromArgb(0x12, 0xFF, 0xFF, 0xFF)), 1);
+        blockPen.Freeze();
+        pixelPen.Freeze();
+
+        Pen pen = zoom >= 8 ? pixelPen : blockPen;
+        int step = zoom >= 8 ? 1 : 8;
+
+        for (int x = 0; x <= MonoCanvas.Width; x += step)
+        {
+            double px = Math.Round(x * zoom) + 0.5;
+            context.DrawLine(pen, new Point(px, 0), new Point(px, area.Height));
+        }
+
+        for (int y = 0; y <= MonoCanvas.Height; y += step)
+        {
+            double py = Math.Round(y * zoom) + 0.5;
+            context.DrawLine(pen, new Point(0, py), new Point(area.Width, py));
+        }
+    }
+
+    /// <summary>1-бітний кадр → Bgra32-картинка; shade — 0xFF біле, інакше сірий для «цибулини».</summary>
+    private void Paint(WriteableBitmap bitmap, byte[] frame, byte shade)
+    {
+        int stride = MonoCanvas.Stride;
+        for (int y = 0; y < MonoCanvas.Height; y++)
+        {
+            int rowBit = y * stride;
+            int rowPixel = y * MonoCanvas.Width * 4;
+            for (int x = 0; x < MonoCanvas.Width; x++)
+            {
+                bool on = (frame[rowBit + (x >> 3)] & (1 << (x & 7))) != 0;
+                byte value = on ? shade : (byte)0;
+                int i = rowPixel + x * 4;
+                _scratch[i] = value;
+                _scratch[i + 1] = value;
+                _scratch[i + 2] = value;
+                _scratch[i + 3] = 0xFF;
+            }
+        }
+
+        bitmap.WritePixels(new Int32Rect(0, 0, MonoCanvas.Width, MonoCanvas.Height),
+            _scratch, MonoCanvas.Width * 4, 0);
+    }
+
+    private static void OnImageChanged(DependencyObject d, DependencyPropertyChangedEventArgs e) =>
+        ((PixelCanvas)d).InvalidateVisual();
+
+    // ---------- миша ----------
+
+    protected override void OnMouseLeftButtonDown(MouseButtonEventArgs e)
+    {
+        Focus();
+        _pressed = true;
+        CaptureMouse();
+        (int x, int y) = ToPixel(e.GetPosition(this));
+        PixelPressed?.Invoke(x, y, MouseButton.Left);
+        e.Handled = true;
+    }
+
+    protected override void OnMouseRightButtonDown(MouseButtonEventArgs e)
+    {
+        Focus();
+        _pressed = true;
+        CaptureMouse();
+        (int x, int y) = ToPixel(e.GetPosition(this));
+        PixelPressed?.Invoke(x, y, MouseButton.Right);
+        e.Handled = true;
+    }
+
+    protected override void OnMouseMove(MouseEventArgs e)
+    {
+        (int x, int y) = ToPixel(e.GetPosition(this));
+        PixelMoved?.Invoke(x, y);
+    }
+
+    protected override void OnMouseLeftButtonUp(MouseButtonEventArgs e)
+    {
+        (int x, int y) = ToPixel(e.GetPosition(this));
+        Finish(x, y);
+        e.Handled = true;
+    }
+
+    protected override void OnMouseRightButtonUp(MouseButtonEventArgs e)
+    {
+        (int x, int y) = ToPixel(e.GetPosition(this));
+        Finish(x, y);
+        e.Handled = true;
+    }
+
+    protected override void OnLostMouseCapture(MouseEventArgs e)
+    {
+        if (!_pressed) return;
+        _pressed = false;
+        PixelReleased?.Invoke(-1, -1);
+    }
+
+    private void Finish(int x, int y)
+    {
+        if (!_pressed) return;
+        _pressed = false;
+        if (IsMouseCaptured) ReleaseMouseCapture();
+        PixelReleased?.Invoke(x, y);
+    }
+
+    /// <summary>Координати миші → піксель кадру (з обмеженням у межі полотна).</summary>
+    public (int X, int Y) ToPixel(Point point)
+    {
+        int zoom = Math.Max(1, Zoom);
+        int x = (int)Math.Floor(point.X / zoom);
+        int y = (int)Math.Floor(point.Y / zoom);
+        return (Math.Clamp(x, 0, MonoCanvas.Width - 1), Math.Clamp(y, 0, MonoCanvas.Height - 1));
+    }
+}

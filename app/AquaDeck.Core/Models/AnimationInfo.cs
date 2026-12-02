@@ -11,6 +11,9 @@ public sealed class AnimationInfo
     /// <summary>Ключ локалізації заголовка, наприклад "anim.aqua".</summary>
     public required string TitleKey { get; init; }
 
+    /// <summary>Готова назва (анімації з каталогу користувача); null — беремо з локалізації.</summary>
+    public string? Title { get; init; }
+
     public string Author { get; init; } = "demo";
 
     /// <summary>Не порожньо — це сцена: плата рахує рух сама, кадри не заливаються.</summary>

@@ -103,7 +103,8 @@ public sealed class DeviceHttp : IDisposable
         return new PairCheck(withKey, withoutKey, badKey, body);
     }
 
-    private async Task<(int Status, string Body)> GetInfoAsync(string ip, string key, CancellationToken cancellationToken)
+    public async Task<(int Status, string Body)> GetInfoAsync(
+        string ip, string key, CancellationToken cancellationToken = default)
     {
         try
         {

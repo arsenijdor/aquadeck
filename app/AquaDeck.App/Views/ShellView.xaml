@@ -362,17 +362,10 @@
                 <views:ConnectPanel DataContext="{Binding Connect}" />
             </Grid>
 
-            <!-- креатор (заглушка) -->
+            <!-- креатор -->
             <Grid x:Name="CreatorSection"
                   Visibility="{Binding IsCreator, Converter={StaticResource BoolToVis}}">
-                <StackPanel VerticalAlignment="Center" HorizontalAlignment="Center" MaxWidth="460">
-                    <TextBlock Text="{Binding Source={x:Static loc:Loc.I}, Path=[creator.soon]}"
-                               FontSize="20" FontWeight="SemiBold" TextAlignment="Center"
-                               Foreground="{StaticResource TextBrush}" />
-                    <TextBlock Text="{Binding Source={x:Static loc:Loc.I}, Path=[creator.hint]}"
-                               FontSize="12" Margin="0,10,0,0" TextAlignment="Center"
-                               TextWrapping="Wrap" Foreground="{StaticResource TextMutedBrush}" />
-                </StackPanel>
+                <views:CreatorView DataContext="{Binding Creator}" />
             </Grid>
         </Grid>
     </Grid>
