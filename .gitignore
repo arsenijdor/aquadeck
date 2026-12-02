@@ -1,0 +1,18 @@
+# Збирання .NET
+bin/
+obj/
+*.user
+*.suo
+.vs/
+
+# Збирання прошивки (перезбирається firmware.cmd, у репозиторій не потрібне)
+firmware/**/build-esp8266*/
+firmware/wiftest/build/
+
+# Робоче сміття та звіти прогонів
+shots/
+*.log
+
+# Збирання для роздачі (publish.ps1)
+publish/
+dist/

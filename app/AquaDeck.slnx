@@ -1,0 +1,5 @@
+<Solution>
+  <Project Path="AquaDeck.App/AquaDeck.App.csproj" />
+  <Project Path="AquaDeck.Core/AquaDeck.Core.csproj" />
+  <Project Path="AquaDeck.Smoke/AquaDeck.Smoke.csproj" />
+</Solution>

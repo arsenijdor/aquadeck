@@ -1,0 +1,108 @@
+name: release
+
+# Релиз собирается по тегу: подними Version в app/AquaDeck.App/AquaDeck.App.csproj,
+# закоммить, поставь тег vX.Y.Z и запушь его. GitHub сам соберёт Setup.exe,
+# упакует Velopack и выложит релиз — машина разработчика не участвует.
+#
+#   git tag v1.0.5 && git push origin v1.0.5
+
+on:
+  push:
+    tags:
+      - 'v*'
+
+permissions:
+  contents: write
+
+jobs:
+  release:
+    runs-on: windows-latest
+
+    steps:
+      - uses: actions/checkout@v5
+
+      - uses: actions/setup-dotnet@v5
+        with:
+          dotnet-version: '10.0.x'
+
+      - name: Проверить версию и прошивку
+        id: version
+        shell: pwsh
+        run: |
+          $csproj = [xml](Get-Content 'app/AquaDeck.App/AquaDeck.App.csproj')
+          $version = ($csproj.Project.PropertyGroup.Version | Where-Object { $_ } | Select-Object -First 1)
+          if (-not $version) { throw 'в csproj нет <Version> — не из чего собрать релиз' }
+
+          $expected = "v$version"
+          if ($env:GITHUB_REF_NAME -ne $expected) {
+            throw "тег $env:GITHUB_REF_NAME не совпадает с Version=$version в csproj (ожидался $expected)"
+          }
+
+          # прошивка едет внутри приложения: проверяем, что бинарь и манифест не разъехались
+          $dir = 'app/AquaDeck.App/Resources/firmware'
+          foreach ($profile in @('sh1106', 'ssd1306')) {
+            $manifestPath = "$dir/$profile/manifest.json"
+            if (-not (Test-Path $manifestPath)) {
+              if ($profile -eq 'sh1106') { throw "нет $manifestPath — прошивка не упакована" }
+              continue
+            }
+            $manifest = Get-Content $manifestPath -Raw | ConvertFrom-Json
+            $hash = (Get-FileHash "$dir/$profile/$($manifest.file)" -Algorithm SHA256).Hash.ToLower()
+            if ($hash -ne $manifest.sha256) {
+              throw "sha256 прошивки $profile не совпадает с манифестом — перепакуй: python tools/pack_firmware.py"
+            }
+            Write-Host "профиль ${profile}: прошивка $($manifest.version), $($manifest.size) байт — ок"
+          }
+
+          "version=$version" >> $env:GITHUB_OUTPUT
+
+      - name: Собрать застосунок
+        shell: pwsh
+        run: |
+          dotnet publish app/AquaDeck.App/AquaDeck.App.csproj `
+            -c Release -r win-x64 --self-contained true -p:PublishSingleFile=false `
+            -o publish
+          if ($LASTEXITCODE -ne 0) { throw 'publish не прошёл' }
+          if (-not (Test-Path 'publish/Resources/firmware/sh1106/manifest.json')) {
+            throw 'в publish нет Resources/firmware/sh1106 — прошивка не поедет с приложением'
+          }
+
+      - name: Подтянуть прошлые пакеты (для дельт)
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          # Delta-обновление возможно только если в dist лежит предыдущий полный пакет.
+          # Тянем полные nupkg из последних релизов — тогда обновление весит мегабайты, а не 65.
+          New-Item -ItemType Directory -Force dist | Out-Null
+          $tags = gh release list -R "${{ github.repository }}" -L 3 --json tagName --jq '.[].tagName'
+          foreach ($tag in $tags) {
+            Write-Host "пакеты из $tag"
+            gh release download $tag -R "${{ github.repository }}" -p '*-full.nupkg' -D dist --clobber
+          }
+
+      - name: Упаковать Velopack
+        shell: pwsh
+        run: |
+          dotnet tool install --global vpk
+          $env:PATH = "$env:PATH;$env:USERPROFILE\.dotnet\tools"
+          "$env:USERPROFILE\.dotnet\tools" >> $env:GITHUB_PATH
+
+          vpk pack --packId AquaDeck --packVersion ${{ steps.version.outputs.version }} `
+            --packDir publish --mainExe AquaDeck.App.exe --packTitle AquaDeck `
+            --packAuthors AquaDeck --outputDir dist --channel win
+          if ($LASTEXITCODE -ne 0) { throw 'vpk pack не прошёл' }
+
+      - name: Выложить релиз
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          $env:PATH = "$env:PATH;$env:USERPROFILE\.dotnet\tools"
+          vpk upload github -o dist `
+            --repoUrl "https://github.com/${{ github.repository }}" `
+            --token $env:GH_TOKEN `
+            --publish `
+            --releaseName "AquaDeck ${{ steps.version.outputs.version }}" `
+            --tag "${{ github.ref_name }}"
+          if ($LASTEXITCODE -ne 0) { throw 'выложить релиз не удалось' }
