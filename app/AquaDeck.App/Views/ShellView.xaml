@@ -1,0 +1,379 @@
+<UserControl x:Class="AquaDeck.App.Views.ShellView"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:loc="clr-namespace:AquaDeck.App.Localization"
+             xmlns:views="clr-namespace:AquaDeck.App.Views"
+             FontFamily="{StaticResource UiFont}"
+             Background="{StaticResource BgBrush}">
+
+    <UserControl.Resources>
+        <BooleanToVisibilityConverter x:Key="BoolToVis" />
+    </UserControl.Resources>
+
+    <Grid Background="{StaticResource BgBrush}">
+        <Grid.ColumnDefinitions>
+            <ColumnDefinition Width="260" />
+            <ColumnDefinition Width="*" />
+        </Grid.ColumnDefinitions>
+
+        <!-- ===================== сайдбар ===================== -->
+        <Border Grid.Column="0" Background="{StaticResource SidebarBrush}"
+                BorderBrush="{StaticResource BorderBrush}" BorderThickness="0,0,1,0">
+            <Grid>
+                <Grid.RowDefinitions>
+                    <RowDefinition Height="Auto" />
+                    <RowDefinition Height="Auto" />
+                    <RowDefinition Height="*" />
+                    <RowDefinition Height="Auto" />
+                </Grid.RowDefinitions>
+
+                <StackPanel Grid.Row="0" Margin="18,20,18,16">
+                    <TextBlock Text="{Binding Source={x:Static loc:Loc.I}, Path=[app.title]}"
+                               FontSize="18" FontWeight="SemiBold"
+                               Foreground="{StaticResource TextBrush}" />
+                    <TextBlock Text="{Binding Source={x:Static loc:Loc.I}, Path=[app.tagline]}"
+                               FontSize="11" Margin="0,3,0,0"
+                               Foreground="{StaticResource TextMutedBrush}" />
+                </StackPanel>
+
+                <StackPanel Grid.Row="1" Margin="8,0">
+                    <ToggleButton Style="{StaticResource NavItem}"
+                                  IsChecked="{Binding IsCatalog}"
+                                  Content="{Binding Source={x:Static loc:Loc.I}, Path=[nav.catalog]}" />
+                    <ToggleButton Style="{StaticResource NavItem}"
+                                  IsChecked="{Binding IsCreator}"
+                                  Content="{Binding Source={x:Static loc:Loc.I}, Path=[nav.creator]}" />
+                </StackPanel>
+
+                <DockPanel Grid.Row="2" Margin="18,20,18,10">
+                    <TextBlock DockPanel.Dock="Top"
+                               Text="{Binding Source={x:Static loc:Loc.I}, Path=[catalog.history]}"
+                               FontSize="10" FontWeight="SemiBold" Margin="2,0,0,8"
+                               Foreground="{StaticResource TextMutedBrush}" />
+                    <ScrollViewer VerticalScrollBarVisibility="Auto"
+                                  HorizontalScrollBarVisibility="Disabled">
+                        <StackPanel>
+                            <TextBlock Text="{Binding Source={x:Static loc:Loc.I}, Path=[catalog.history.empty]}"
+                                       FontSize="11" Margin="2,2,0,0" TextWrapping="Wrap"
+                                       Foreground="{StaticResource TextMutedBrush}"
+                                       Visibility="{Binding HistoryEmpty, Converter={StaticResource BoolToVis}}" />
+                            <ItemsControl ItemsSource="{Binding History}">
+                                <ItemsControl.ItemTemplate>
+                                    <DataTemplate>
+                                        <Border>
+                                            <StackPanel>
+                                                <TextBlock Text="{Binding Title}" FontSize="12"
+                                                           Foreground="{StaticResource TextBrush}" />
+                                                <TextBlock Text="{Binding Detail}" FontSize="10"
+                                                           TextWrapping="Wrap" Margin="0,1,0,0"
+                                                           Foreground="{StaticResource TextMutedBrush}" />
+                                            </StackPanel>
+                                            <Border.Style>
+                                                <Style TargetType="Border" BasedOn="{StaticResource AnimRow}">
+                                                    <Style.Triggers>
+                                                        <DataTrigger Binding="{Binding Ok}" Value="False">
+                                                            <Setter Property="BorderBrush" Value="{StaticResource DangerBrush}" />
+                                                            <Setter Property="BorderThickness" Value="2,0,0,0" />
+                                                        </DataTrigger>
+                                                        <!-- новий запис в'їжджає згори, а не з'являється ривком -->
+                                                        <EventTrigger RoutedEvent="Loaded">
+                                                            <BeginStoryboard>
+                                                                <Storyboard>
+                                                                    <DoubleAnimation Storyboard.TargetProperty="Opacity"
+                                                                                     From="0" To="1" Duration="0:0:0.22" />
+                                                                    <DoubleAnimation Storyboard.TargetProperty="(UIElement.RenderTransform).(TranslateTransform.X)"
+                                                                                     From="-8" To="0" Duration="0:0:0.28">
+                                                                        <DoubleAnimation.EasingFunction>
+                                                                            <CubicEase EasingMode="EaseOut" />
+                                                                        </DoubleAnimation.EasingFunction>
+                                                                    </DoubleAnimation>
+                                                                </Storyboard>
+                                                            </BeginStoryboard>
+                                                        </EventTrigger>
+                                                    </Style.Triggers>
+                                                    <Setter Property="RenderTransform">
+                                                        <Setter.Value>
+                                                            <TranslateTransform />
+                                                        </Setter.Value>
+                                                    </Setter>
+                                                </Style>
+                                            </Border.Style>
+                                        </Border>
+                                    </DataTemplate>
+                                </ItemsControl.ItemTemplate>
+                            </ItemsControl>
+                        </StackPanel>
+                    </ScrollViewer>
+                </DockPanel>
+
+                <StackPanel Grid.Row="3" Margin="16,0,16,16">
+                    <Border Background="{StaticResource SurfaceBrush}"
+                            BorderBrush="{StaticResource BorderBrush}" BorderThickness="1"
+                            CornerRadius="8" Padding="12,10">
+                        <StackPanel>
+                            <TextBlock Text="{Binding DeviceLabel}"
+                                       FontSize="12" TextWrapping="Wrap"
+                                       Foreground="{StaticResource TextBrush}" />
+                            <Button Content="{Binding Source={x:Static loc:Loc.I}, Path=[device.connect]}"
+                                    Style="{StaticResource GhostButton}"
+                                    HorizontalAlignment="Left" Margin="0,10,0,0"
+                                    Command="{Binding ShowConnectCommand}" />
+                        </StackPanel>
+                    </Border>
+
+                    <StackPanel Orientation="Horizontal" Margin="0,12,0,0">
+                        <RadioButton Style="{StaticResource LangChip}" GroupName="lang" Content="EN"
+                                     IsChecked="{Binding IsEnglish}" />
+                        <RadioButton Style="{StaticResource LangChip}" GroupName="lang" Content="UA"
+                                     IsChecked="{Binding IsUkrainian}" Margin="6,0,0,0" />
+                    </StackPanel>
+
+                    <!-- версія й оновлення: одна кнопка, яка сама робить перевірку і установку -->
+                    <TextBlock Text="{Binding Update.VersionLabel}" FontSize="10" Margin="2,10,0,0"
+                               Foreground="{StaticResource TextMutedBrush}" />
+                    <Button Style="{StaticResource LinkButton}" Content="{Binding Update.ActionLabel}"
+                            Command="{Binding Update.CheckOrInstallCommand}" Margin="2,4,0,0"
+                            Visibility="{Binding Update.IsSupported, Converter={StaticResource BoolToVis}}" />
+                    <TextBlock Text="{Binding Update.Status}" FontSize="10" Margin="2,4,0,0"
+                               TextWrapping="Wrap" Foreground="{StaticResource TextMutedBrush}"
+                               Visibility="{Binding Update.HasStatus, Converter={StaticResource BoolToVis}}" />
+                </StackPanel>
+            </Grid>
+        </Border>
+
+        <!-- ===================== контент ===================== -->
+        <Grid Grid.Column="1">
+
+            <!-- каталог -->
+            <Grid x:Name="CatalogSection"
+                  Visibility="{Binding IsCatalog, Converter={StaticResource BoolToVis}}">
+                <Grid.RowDefinitions>
+                    <RowDefinition Height="Auto" />
+                    <RowDefinition Height="*" />
+                </Grid.RowDefinitions>
+
+                <StackPanel Grid.Row="0" Margin="34,30,34,0">
+                    <TextBlock Text="{Binding Source={x:Static loc:Loc.I}, Path=[catalog.title]}"
+                               FontSize="22" FontWeight="SemiBold"
+                               Foreground="{StaticResource TextBrush}" />
+                    <TextBlock Text="{Binding Source={x:Static loc:Loc.I}, Path=[catalog.hint]}"
+                               FontSize="12" Margin="0,7,0,0" TextWrapping="Wrap"
+                               Foreground="{StaticResource TextMutedBrush}" />
+                </StackPanel>
+
+                <ScrollViewer Grid.Row="1" VerticalScrollBarVisibility="Auto" Padding="34,20,34,26">
+                    <ItemsControl ItemsSource="{Binding Animations}">
+                        <ItemsControl.ItemsPanel>
+                            <ItemsPanelTemplate>
+                                <WrapPanel />
+                            </ItemsPanelTemplate>
+                        </ItemsControl.ItemsPanel>
+                        <ItemsControl.ItemTemplate>
+                            <DataTemplate>
+                                <Border Margin="0,0,16,16" Cursor="Hand">
+                                    <Border.Style>
+                                        <Style TargetType="Border" BasedOn="{StaticResource Card}">
+                                            <Setter Property="Width" Value="176" />
+                                            <Setter Property="RenderTransform">
+                                                <Setter.Value>
+                                                    <TranslateTransform />
+                                                </Setter.Value>
+                                            </Setter>
+                                            <Style.Triggers>
+                                                <!-- розкриття: ширина, прев'ю і кнопка з'являються плавно -->
+                                                <DataTrigger Binding="{Binding IsSelected}" Value="True">
+                                                    <DataTrigger.EnterActions>
+                                                        <BeginStoryboard>
+                                                            <Storyboard>
+                                                                <DoubleAnimation Storyboard.TargetProperty="Width"
+                                                                                 To="372" Duration="0:0:0.26">
+                                                                    <DoubleAnimation.EasingFunction>
+                                                                        <CubicEase EasingMode="EaseOut" />
+                                                                    </DoubleAnimation.EasingFunction>
+                                                                </DoubleAnimation>
+                                                            </Storyboard>
+                                                        </BeginStoryboard>
+                                                    </DataTrigger.EnterActions>
+                                                    <DataTrigger.ExitActions>
+                                                        <BeginStoryboard>
+                                                            <Storyboard>
+                                                                <DoubleAnimation Storyboard.TargetProperty="Width"
+                                                                                 To="176" Duration="0:0:0.2">
+                                                                    <DoubleAnimation.EasingFunction>
+                                                                        <CubicEase EasingMode="EaseOut" />
+                                                                    </DoubleAnimation.EasingFunction>
+                                                                </DoubleAnimation>
+                                                            </Storyboard>
+                                                        </BeginStoryboard>
+                                                    </DataTrigger.ExitActions>
+                                                </DataTrigger>
+                                                <!-- легкий підйом під курсором -->
+                                                <Trigger Property="IsMouseOver" Value="True">
+                                                    <Trigger.EnterActions>
+                                                        <BeginStoryboard>
+                                                            <Storyboard>
+                                                                <DoubleAnimation
+                                                                    Storyboard.TargetProperty="(UIElement.RenderTransform).(TranslateTransform.Y)"
+                                                                    To="-2" Duration="0:0:0.12" />
+                                                            </Storyboard>
+                                                        </BeginStoryboard>
+                                                    </Trigger.EnterActions>
+                                                    <Trigger.ExitActions>
+                                                        <BeginStoryboard>
+                                                            <Storyboard>
+                                                                <DoubleAnimation
+                                                                    Storyboard.TargetProperty="(UIElement.RenderTransform).(TranslateTransform.Y)"
+                                                                    To="0" Duration="0:0:0.16" />
+                                                            </Storyboard>
+                                                        </BeginStoryboard>
+                                                    </Trigger.ExitActions>
+                                                </Trigger>
+                                            </Style.Triggers>
+                                        </Style>
+                                    </Border.Style>
+                                    <Border.InputBindings>
+                                        <MouseBinding MouseAction="LeftClick" Command="{Binding SelectCommand}" />
+                                    </Border.InputBindings>
+
+                                    <StackPanel>
+                                        <Border Background="Black" CornerRadius="5" Padding="6">
+                                            <Image Source="{Binding Preview}"
+                                                   RenderOptions.BitmapScalingMode="NearestNeighbor">
+                                                <Image.Style>
+                                                    <Style TargetType="Image">
+                                                        <Setter Property="Width" Value="128" />
+                                                        <Setter Property="Height" Value="64" />
+                                                        <Style.Triggers>
+                                                            <DataTrigger Binding="{Binding IsSelected}" Value="True">
+                                                                <DataTrigger.EnterActions>
+                                                                    <BeginStoryboard>
+                                                                        <Storyboard>
+                                                                            <DoubleAnimation Storyboard.TargetProperty="Width"
+                                                                                             To="256" Duration="0:0:0.26">
+                                                                                <DoubleAnimation.EasingFunction>
+                                                                                    <CubicEase EasingMode="EaseOut" />
+                                                                                </DoubleAnimation.EasingFunction>
+                                                                            </DoubleAnimation>
+                                                                            <DoubleAnimation Storyboard.TargetProperty="Height"
+                                                                                             To="128" Duration="0:0:0.26">
+                                                                                <DoubleAnimation.EasingFunction>
+                                                                                    <CubicEase EasingMode="EaseOut" />
+                                                                                </DoubleAnimation.EasingFunction>
+                                                                            </DoubleAnimation>
+                                                                        </Storyboard>
+                                                                    </BeginStoryboard>
+                                                                </DataTrigger.EnterActions>
+                                                                <DataTrigger.ExitActions>
+                                                                    <BeginStoryboard>
+                                                                        <Storyboard>
+                                                                            <DoubleAnimation Storyboard.TargetProperty="Width"
+                                                                                             To="128" Duration="0:0:0.2" />
+                                                                            <DoubleAnimation Storyboard.TargetProperty="Height"
+                                                                                             To="64" Duration="0:0:0.2" />
+                                                                        </Storyboard>
+                                                                    </BeginStoryboard>
+                                                                </DataTrigger.ExitActions>
+                                                            </DataTrigger>
+                                                        </Style.Triggers>
+                                                    </Style>
+                                                </Image.Style>
+                                            </Image>
+                                        </Border>
+
+                                        <TextBlock Text="{Binding Title}" FontSize="13" Margin="2,9,2,0"
+                                                   Foreground="{StaticResource TextBrush}" />
+                                        <TextBlock Text="{Binding Meta}" FontSize="11" Margin="2,3,2,0"
+                                                   Foreground="{StaticResource TextMutedBrush}" />
+
+                                        <!-- розкрита картка: відправлення на плату -->
+                                        <StackPanel Margin="2,12,2,0"
+                                                    Visibility="{Binding IsSelected, Converter={StaticResource BoolToVis}}">
+                                            <StackPanel.Style>
+                                                <Style TargetType="StackPanel">
+                                                    <Setter Property="RenderTransform">
+                                                        <Setter.Value>
+                                                            <TranslateTransform />
+                                                        </Setter.Value>
+                                                    </Setter>
+                                                    <Style.Triggers>
+                                                        <DataTrigger Binding="{Binding IsSelected}" Value="True">
+                                                            <DataTrigger.EnterActions>
+                                                                <BeginStoryboard>
+                                                                    <Storyboard>
+                                                                        <DoubleAnimation Storyboard.TargetProperty="Opacity"
+                                                                                         From="0" To="1" Duration="0:0:0.26" />
+                                                                        <DoubleAnimation
+                                                                            Storyboard.TargetProperty="(UIElement.RenderTransform).(TranslateTransform.Y)"
+                                                                            From="6" To="0" Duration="0:0:0.3">
+                                                                            <DoubleAnimation.EasingFunction>
+                                                                                <CubicEase EasingMode="EaseOut" />
+                                                                            </DoubleAnimation.EasingFunction>
+                                                                        </DoubleAnimation>
+                                                                    </Storyboard>
+                                                                </BeginStoryboard>
+                                                            </DataTrigger.EnterActions>
+                                                        </DataTrigger>
+                                                    </Style.Triggers>
+                                                </Style>
+                                            </StackPanel.Style>
+
+                                            <Button Style="{StaticResource PrimaryButton}"
+                                                    HorizontalAlignment="Left"
+                                                    Content="{Binding Source={x:Static loc:Loc.I}, Path=[catalog.detail.send]}"
+                                                    Command="{Binding DataContext.SendCommand, RelativeSource={RelativeSource AncestorType=UserControl}}"
+                                                    CommandParameter="{Binding}" />
+                                            <TextBlock Text="{Binding SendStatus}" FontSize="11" Margin="0,9,0,0"
+                                                       TextWrapping="Wrap"
+                                                       Visibility="{Binding HasSendStatus, Converter={StaticResource BoolToVis}}">
+                                                <TextBlock.Style>
+                                                    <Style TargetType="TextBlock">
+                                                        <Setter Property="Foreground" Value="{StaticResource TextMutedBrush}" />
+                                                        <Style.Triggers>
+                                                            <DataTrigger Binding="{Binding SendFailed}" Value="True">
+                                                                <Setter Property="Foreground" Value="{StaticResource DangerBrush}" />
+                                                            </DataTrigger>
+                                                            <!-- «завантажую…» і результат проявляються, а не стрибають -->
+                                                            <DataTrigger Binding="{Binding HasSendStatus}" Value="True">
+                                                                <DataTrigger.EnterActions>
+                                                                    <BeginStoryboard>
+                                                                        <Storyboard>
+                                                                            <DoubleAnimation Storyboard.TargetProperty="Opacity"
+                                                                                             From="0" To="1" Duration="0:0:0.18" />
+                                                                        </Storyboard>
+                                                                    </BeginStoryboard>
+                                                                </DataTrigger.EnterActions>
+                                                            </DataTrigger>
+                                                        </Style.Triggers>
+                                                    </Style>
+                                                </TextBlock.Style>
+                                            </TextBlock>
+                                        </StackPanel>
+                                    </StackPanel>
+                                </Border>
+                            </DataTemplate>
+                        </ItemsControl.ItemTemplate>
+                    </ItemsControl>
+                </ScrollViewer>
+            </Grid>
+
+            <!-- підключення плати -->
+            <Grid x:Name="ConnectSection"
+                  Visibility="{Binding IsConnect, Converter={StaticResource BoolToVis}}">
+                <views:ConnectPanel DataContext="{Binding Connect}" />
+            </Grid>
+
+            <!-- креатор (заглушка) -->
+            <Grid x:Name="CreatorSection"
+                  Visibility="{Binding IsCreator, Converter={StaticResource BoolToVis}}">
+                <StackPanel VerticalAlignment="Center" HorizontalAlignment="Center" MaxWidth="460">
+                    <TextBlock Text="{Binding Source={x:Static loc:Loc.I}, Path=[creator.soon]}"
+                               FontSize="20" FontWeight="SemiBold" TextAlignment="Center"
+                               Foreground="{StaticResource TextBrush}" />
+                    <TextBlock Text="{Binding Source={x:Static loc:Loc.I}, Path=[creator.hint]}"
+                               FontSize="12" Margin="0,10,0,0" TextAlignment="Center"
+                               TextWrapping="Wrap" Foreground="{StaticResource TextMutedBrush}" />
+                </StackPanel>
+            </Grid>
+        </Grid>
+    </Grid>
+</UserControl>
