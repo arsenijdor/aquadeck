@@ -145,13 +145,15 @@ dotnet run --project AquaDeck.App -- --flow-test ..\design\flow-test.txt
 і перезапускає застосунок уже на новій версії. Velopack сам прибирає стару версію
 (у теці `%LocalAppData%\AquaDeck` живе одна поточна), тому «ставити заново» не треба.
 
-- **Джерело** береться з `AQUADECK_UPDATE_URL`, далі `%APPDATA%\AquaDeck\update-source.txt`,
-  далі `update-source.txt` поруч з exe. Це може бути `https://…` або тека на диску/у мережі.
+- **Джерело** за замовчуванням — GitHub Releases проєкту (`github:arsenijdor/aquadeck`).
+  Перекрити можна через `AQUADECK_UPDATE_URL` або `update-source.txt`: `https://…`, тека
+  на диску/у мережі чи `github:owner/repo`.
 - **Портативна** копія (просто тека з exe) кнопки не показує: Velopack оновлює лише
   встановлений застосунок, а не довільну теку.
 - **Збірка релізу**: підняти `Version` у `app/AquaDeck.App/AquaDeck.App.csproj`,
-  потім `tools/publish.ps1 1.0.1` — скрипт робить publish, перевіряє, що `Resources\firmware`
-  поїхав із застосунком, і пакує `dist\` (`Setup.exe` + пакет + `releases.win.json`).
+  потім `tools/release.ps1 1.0.5` — publish, перевірка `Resources\firmware`, `vpk pack`
+  у `dist\` і викладка в GitHub Releases (токен береться з `gh auth token`).
+  Локально без публікації — `tools/publish.ps1 1.0.5`.
 - **Перевірка без вікна**: `AquaDeck.App.exe --update-check report.txt` показує версію
   і що є на джерелі, `--update-apply report.txt` проходить повний цикл оновлення.
 - Налаштування, прив'язка й історія лежать у `%APPDATA%\AquaDeck` і оновленням не зачіпаються.

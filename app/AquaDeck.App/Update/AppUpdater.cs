@@ -16,8 +16,9 @@ public sealed class AppUpdater
 
     public AppUpdater(string? source)
     {
-        HasSource = !string.IsNullOrWhiteSpace(source);
-        _manager = HasSource ? Create(source!) : new UpdateManager();
+        string? resolved = string.IsNullOrWhiteSpace(source) ? null : source.Trim();
+        HasSource = resolved is not null;
+        _manager = HasSource ? Create(resolved!) : new UpdateManager();
     }
 
     /// <summary>Чи налаштоване джерело оновлень (без нього перевірка неможлива).</summary>
@@ -44,11 +45,17 @@ public sealed class AppUpdater
         _manager.ApplyUpdatesAndRestart(update.TargetFullRelease);
 
     /// <summary>
-    /// Звідки брати оновлення: змінна оточення AQUADECK_UPDATE_URL, потім
-    /// %APPDATA%\AquaDeck\update-source.txt, потім update-source.txt поруч з exe.
-    /// Порожньо — джерело ще не налаштоване, кнопка покаже пояснення.
+    /// Джерело за замовчуванням: релізи на GitHub. Порожній токен — репозиторій публічний,
+    /// завантаження анонімне.
     /// </summary>
-    public static string? ResolveSource()
+    public const string DefaultSource = "github:arsenijdor/aquadeck";
+
+    /// <summary>
+    /// Звідки брати оновлення: змінна оточення AQUADECK_UPDATE_URL, потім
+    /// %APPDATA%\AquaDeck\update-source.txt, потім update-source.txt поруч з exe,
+    /// інакше — GitHub-релізи проєкту.
+    /// </summary>
+    public static string ResolveSource()
     {
         string? fromEnv = Environment.GetEnvironmentVariable("AQUADECK_UPDATE_URL");
         if (!string.IsNullOrWhiteSpace(fromEnv)) return fromEnv.Trim();
@@ -71,11 +78,20 @@ public sealed class AppUpdater
             }
         }
 
-        return null;
+        return DefaultSource;
     }
 
-    private static UpdateManager Create(string source) =>
-        source.StartsWith("http", StringComparison.OrdinalIgnoreCase)
+    private static UpdateManager Create(string source)
+    {
+        // github:owner/repo — релізи Velopack лежать асетами GitHub Release
+        if (source.StartsWith("github:", StringComparison.OrdinalIgnoreCase))
+        {
+            string slug = source["github:".Length..].Trim().Trim('/');
+            return new UpdateManager(new GithubSource($"https://github.com/{slug}", null, false));
+        }
+
+        return source.StartsWith("http", StringComparison.OrdinalIgnoreCase)
             ? new UpdateManager(new SimpleWebSource(source))
             : new UpdateManager(new SimpleFileSource(new DirectoryInfo(source)));
+    }
 }
